@@ -11,6 +11,9 @@
     "format": "prettier --write ."
   },
   "dependencies": {
+    "@capacitor/android": "^9.0.0",
+    "@capacitor/cli": "^7.6.11",
+    "@capacitor/core": "^9.0.0",
     "@sentry/nextjs": "^10.73.0",
     "@supabase/ssr": "^0.12.5",
     "@supabase/supabase-js": "^2.109.0",
@@ -28,6 +31,7 @@
     "zustand": "^4.5.5"
   },
   "devDependencies": {
+    "@playwright/test": "^1.65.2",
     "@types/node": "^20.17.0",
     "@types/pg": "^8.23.1",
     "@types/react": "^18.3.11",

@@ -3,7 +3,7 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CheckSquare, User, LogOut, Sparkles } from "lucide-react";
+import { CheckSquare, FolderKanban, MessageSquare, FileText, Video, Search, BarChart3, User, LogOut, Sparkles, LifeBuoy } from "lucide-react";
 import {
   DashboardSidebar,
   type NavGroup,
@@ -148,6 +148,46 @@ export default function EmployeeLayout({
             icon: CheckSquare,
             exact: true,
           },
+          {
+            name: "Projects",
+            href: "/employee/projects",
+            icon: FolderKanban,
+          },
+          {
+            name: "Team Chat",
+            href: "/employee/chat",
+            icon: MessageSquare,
+          },
+          {
+            name: "Docs & Wiki",
+            href: "/employee/docs",
+            icon: FileText,
+          },
+          {
+            name: "Huddles & Clips",
+            href: "/employee/media",
+            icon: Video,
+          },
+          {
+            name: "Search & TQL",
+            href: "/employee/search",
+            icon: Search,
+          },
+          {
+            name: "AI Copilot",
+            href: "/employee/ai",
+            icon: Sparkles,
+          },
+          {
+            name: "Service Desk",
+            href: "/employee/service-desk",
+            icon: LifeBuoy,
+          },
+          {
+            name: "Reports & KPIs",
+            href: "/employee/reports",
+            icon: BarChart3,
+          },
         ],
       },
       {
@@ -167,9 +207,17 @@ export default function EmployeeLayout({
   const breadcrumbs = useMemo(() => {
     const squad = employeeInfo?.teamName || "General Squad";
     if (pathname?.includes("/employee/profile")) {
-      return [{ label: squad }, { label: "Member" }, { label: "My Profile" }];
+      return [
+        { label: squad, href: "/employee/dashboard" },
+        { label: "Member", href: "/employee/dashboard" },
+        { label: "My Profile" },
+      ];
     }
-    return [{ label: squad }, { label: "Member" }, { label: "My Tasks" }];
+    return [
+      { label: squad, href: "/employee/dashboard" },
+      { label: "Member", href: "/employee/dashboard" },
+      { label: "My Tasks" },
+    ];
   }, [employeeInfo?.teamName, pathname]);
 
   const initials = employeeInfo?.fullName

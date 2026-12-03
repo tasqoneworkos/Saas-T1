@@ -1,10 +1,10 @@
 import { createServerClient, type CookieOptions } from "@supabase/ssr";
 import { NextResponse, type NextRequest } from "next/server";
 
-export type UserRole = "admin" | "manager" | "employee";
+export type UserRole = "admin" | "manager" | "employee" | "guest";
 
 /**
- * Pure evaluation helper for 3-way strict RBAC routing.
+ * Pure evaluation helper for strict 4-way RBAC routing (Admin / Manager / Employee / Guest).
  * Evaluates whether a role is authorized for a target pathname,
  * returning the appropriate dashboard redirection URL if blocked.
  */
@@ -15,14 +15,15 @@ export function evaluateRoleAccess(
   const isAdminRoute = pathname.startsWith("/admin");
   const isManagerRoute = pathname.startsWith("/manager");
   const isEmployeeRoute = pathname.startsWith("/employee");
+  const isGuestRoute = pathname.startsWith("/guest");
 
-  if (!isAdminRoute && !isManagerRoute && !isEmployeeRoute) {
+  if (!isAdminRoute && !isManagerRoute && !isEmployeeRoute && !isGuestRoute) {
     return null;
   }
 
   // 1. Role: admin -> Confined to /admin/*
   if (role === "admin") {
-    if (isManagerRoute || isEmployeeRoute) {
+    if (isManagerRoute || isEmployeeRoute || isGuestRoute) {
       return "/admin/dashboard";
     }
     return null;
@@ -30,21 +31,30 @@ export function evaluateRoleAccess(
 
   // 2. Role: manager -> Confined to /manager/*
   if (role === "manager") {
-    if (isAdminRoute || isEmployeeRoute) {
+    if (isAdminRoute || isEmployeeRoute || isGuestRoute) {
       return "/manager/dashboard";
     }
     return null;
   }
 
-  // 3. Role: employee (default) -> Confined to /employee/*
+  // 3. Role: guest -> Strictly confined to /guest/*
+  if (role === "guest") {
+    if (isAdminRoute || isManagerRoute || isEmployeeRoute) {
+      return "/guest/dashboard";
+    }
+    return null;
+  }
+
+  // 4. Role: employee (or unassigned fallback -> least privilege) -> Confined to /employee/*
   if (role === "employee" || !role) {
-    if (isAdminRoute || isManagerRoute) {
+    if (isAdminRoute || isManagerRoute || isGuestRoute) {
       return "/employee/dashboard";
     }
     return null;
   }
 
-  return null;
+  // Fail closed on unrecognized role values
+  return "/login";
 }
 
 /**
@@ -129,7 +139,19 @@ export async function middleware(request: NextRequest) {
   const isAdminRoute = pathname.startsWith("/admin");
   const isManagerRoute = pathname.startsWith("/manager");
   const isEmployeeRoute = pathname.startsWith("/employee");
-  const isProtectedRoute = isAdminRoute || isManagerRoute || isEmployeeRoute;
+  const isGuestRoute = pathname.startsWith("/guest");
+  const isProtectedRoute =
+    isAdminRoute || isManagerRoute || isEmployeeRoute || isGuestRoute;
+
+  if (pathname.startsWith("/api/v1/")) {
+    response.headers.set("Cache-Control", "private, no-cache, no-store, must-revalidate");
+  }
+
+  // API routes enforce auth, RBAC, and fail-closed checks via requireAuth() / requireRole().
+  // Skip redundant remote supabase.auth.getUser() round-trip in middleware for /api/v1/*.
+  if (!isProtectedRoute) {
+    return response;
+  }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
   const supabaseAnonKey = process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "";
@@ -138,12 +160,9 @@ export async function middleware(request: NextRequest) {
 
   // Fail-closed: If Supabase configuration is missing, protected routes MUST NOT be accessible
   if (!hasSupabase) {
-    if (isProtectedRoute) {
-      const loginUrl = new URL("/login", request.url);
-      loginUrl.searchParams.set("error", "database_unreachable");
-      return NextResponse.redirect(loginUrl);
-    }
-    return response;
+    const loginUrl = new URL("/login", request.url);
+    loginUrl.searchParams.set("error", "database_unreachable");
+    return NextResponse.redirect(loginUrl);
   }
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
@@ -223,6 +242,10 @@ export async function middleware(request: NextRequest) {
     }
   }
 
+  if (pathname.startsWith("/api/v1/")) {
+    response.headers.set("Cache-Control", "private, no-cache, no-store, must-revalidate");
+  }
+
   return response;
 }
 
@@ -231,6 +254,7 @@ export const config = {
     "/admin/:path*",
     "/manager/:path*",
     "/employee/:path*",
+    "/guest/:path*",
     "/api/v1/:path*",
   ],
 };

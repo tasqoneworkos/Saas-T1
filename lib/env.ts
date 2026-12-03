@@ -56,6 +56,7 @@ const clientEnvSchema = z.object({
     .string()
     .optional()
     .default("https://app.posthog.com"),
+  NEXT_PUBLIC_SENTRY_DSN: z.string().url("Must be a valid URL").optional(),
 });
 
 // Schema for server-side environment variables (Edge & Node.js runtimes)
@@ -86,16 +87,14 @@ const serverEnvSchema = z.object({
     .string()
     .optional()
     .default("1x0000000000000000000000000000000AA"),
-  GROQ_API_KEY: z.string().min(1, "GROQ_API_KEY is required for AI features"),
+  GROQ_API_KEY: z.string().optional().default(""),
   UPSTASH_REDIS_REST_URL: z.string().optional(),
   UPSTASH_REDIS_REST_TOKEN: z.string().optional(),
   CLOUDFLARE_R2_ACCESS_KEY_ID: z.string().optional(),
   CLOUDFLARE_R2_SECRET_ACCESS_KEY: z.string().optional(),
   CLOUDFLARE_R2_BUCKET: z.string().optional(),
   CLOUDFLARE_R2_ENDPOINT: z.string().optional(),
-  RESEND_API_KEY: z
-    .string()
-    .min(1, "RESEND_API_KEY is required for transactional emails"),
+  RESEND_API_KEY: z.string().optional().default(""),
   EMAIL_FROM: z
     .string()
     .optional()
@@ -106,6 +105,7 @@ const serverEnvSchema = z.object({
   STRIPE_WEBHOOK_SECRET: z.string().optional(),
   STRIPE_PRICE_ID_PRO: z.string().optional(),
   STRIPE_PRICE_ID_ENTERPRISE: z.string().optional(),
+  SENTRY_DSN: z.string().url("Must be a valid URL").optional(),
 });
 
 // Combined schema
@@ -145,6 +145,7 @@ export function validateEnv(): Env {
         process.env.NEXT_PUBLIC_TURNSTILE_SITE_KEY,
       NEXT_PUBLIC_POSTHOG_KEY: process.env.NEXT_PUBLIC_POSTHOG_KEY,
       NEXT_PUBLIC_POSTHOG_HOST: process.env.NEXT_PUBLIC_POSTHOG_HOST,
+      NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
     });
 
     if (!clientResult.success) {
@@ -182,6 +183,8 @@ export function validateEnv(): Env {
     STRIPE_WEBHOOK_SECRET: process.env.STRIPE_WEBHOOK_SECRET,
     STRIPE_PRICE_ID_PRO: process.env.STRIPE_PRICE_ID_PRO,
     STRIPE_PRICE_ID_ENTERPRISE: process.env.STRIPE_PRICE_ID_ENTERPRISE,
+    NEXT_PUBLIC_SENTRY_DSN: process.env.NEXT_PUBLIC_SENTRY_DSN,
+    SENTRY_DSN: process.env.SENTRY_DSN,
   });
 
   if (!serverResult.success) {

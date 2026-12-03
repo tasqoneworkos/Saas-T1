@@ -4,33 +4,52 @@ import {
   UpdateTaskDTO,
   canEmployeeUpdateTask,
   validateDependencyPrerequisites,
+  validateIssueHierarchy,
 } from "../entities/Task";
 import { ITaskRepository, taskRepository } from "../repository/taskRepository";
 import { invalidateOrgDashboardCache } from "@/infrastructure/redis/redisClient";
 import { recordActivityLogUseCase } from "@/domains/activity";
-import { ForbiddenError, ValidationError } from "@/shared/errors/domainErrors";
-
 import {
-  IUserRepository,
-  userRepository,
-} from "@/domains/users/repository/userRepository";
+  ForbiddenError,
+  NotFoundError,
+  ValidationError,
+} from "@/shared/errors/domainErrors";
+import { assertOrgFeatureEnabledUseCase } from "@/domains/featureFlags";
+import {
+  IProjectRepository,
+  projectRepository,
+} from "@/domains/projects/repository/projectRepository";
+import { validateWorkflowTransition } from "@/domains/projects/entities/Workflow";
+
+function hasPhase1UpdateFields(updates: UpdateTaskDTO): boolean {
+  return (
+    updates.projectId !== undefined ||
+    updates.sprintId !== undefined ||
+    updates.parentTaskId !== undefined ||
+    updates.issueType !== undefined ||
+    updates.workflowStatusId !== undefined ||
+    updates.storyPoints !== undefined ||
+    updates.originalEstimateMinutes !== undefined ||
+    updates.remainingEstimateMinutes !== undefined ||
+    updates.backlogRank !== undefined ||
+    updates.startDate !== undefined ||
+    updates.componentId !== undefined ||
+    updates.releaseId !== undefined ||
+    updates.labelIds !== undefined
+  );
+}
 
 export async function updateTaskUseCase(
   context: RequestContext,
   taskId: string,
   updates: UpdateTaskDTO,
   repo: ITaskRepository = taskRepository,
-  userRepo: IUserRepository = userRepository
+  projectRepo: IProjectRepository = projectRepository
 ): Promise<Task> {
-  // Validate that newly assigned users are not deactivated
   if (updates.assigneeIds && updates.assigneeIds.length > 0) {
-    const profiles = await Promise.all(
-      updates.assigneeIds.map((id) =>
-        userRepo.getProfileById(id).catch(() => null)
-      )
-    );
+    const profiles = await repo.getProfilesForValidation(updates.assigneeIds);
     for (const p of profiles) {
-      if (p?.deletedAt) {
+      if (p.deletedAt) {
         throw new ValidationError(
           `Cannot assign task to deactivated user: ${p.fullName || p.id}`
         );
@@ -41,16 +60,28 @@ export async function updateTaskUseCase(
   const isManagerOrAdmin =
     context.role === "admin" || context.role === "manager";
 
-  // 1. Employee access rule: employees may only update status on tasks they are assigned to
+  // 1. Employee access rule: employees may only update status (and workflowStatusId when enabled) on tasks they are assigned to
   if (!isManagerOrAdmin) {
     if (
       updates.title !== undefined ||
       updates.description !== undefined ||
       updates.priority !== undefined ||
       updates.dueDate !== undefined ||
+      updates.startDate !== undefined ||
       updates.teamId !== undefined ||
       updates.assigneeIds !== undefined ||
-      updates.dependencyTaskIds !== undefined
+      updates.dependencyTaskIds !== undefined ||
+      updates.projectId !== undefined ||
+      updates.sprintId !== undefined ||
+      updates.parentTaskId !== undefined ||
+      updates.issueType !== undefined ||
+      updates.storyPoints !== undefined ||
+      updates.originalEstimateMinutes !== undefined ||
+      updates.remainingEstimateMinutes !== undefined ||
+      updates.backlogRank !== undefined ||
+      updates.componentId !== undefined ||
+      updates.releaseId !== undefined ||
+      updates.labelIds !== undefined
     ) {
       throw new ForbiddenError(
         "Employees are only permitted to update task status (pending, in_progress, in_review, completed)."
@@ -67,7 +98,75 @@ export async function updateTaskUseCase(
     }
   }
 
-  // 2. Dependency blocking rule: cannot move to in_progress or completed if dependencies are incomplete
+  const phase1Changed = hasPhase1UpdateFields(updates);
+  if (phase1Changed) {
+    await assertOrgFeatureEnabledUseCase(context, "work_management_v2");
+  }
+
+  const existingTask = await repo.getTaskById(taskId, context.orgId);
+
+  if (existingTask && (phase1Changed || existingTask.projectId)) {
+    const targetProjectId =
+      updates.projectId !== undefined ? updates.projectId : existingTask.projectId;
+
+    // Hierarchy check if issueType or parentTaskId changed
+    if (updates.issueType !== undefined || updates.parentTaskId !== undefined) {
+      const nextIssueType = updates.issueType ?? existingTask.issueType ?? "task";
+      const nextParentId =
+        updates.parentTaskId !== undefined
+          ? updates.parentTaskId
+          : existingTask.parentTaskId;
+      let parentIssueType: Task["issueType"] | null = null;
+      if (nextParentId) {
+        if (nextParentId === taskId) {
+          throw new ValidationError("A task cannot be its own parent.");
+        }
+        const parent = await repo.getTaskById(nextParentId, context.orgId);
+        if (!parent) {
+          throw new NotFoundError("Parent task not found in your organization.");
+        }
+        parentIssueType = parent.issueType || "task";
+      }
+      const hierarchy = validateIssueHierarchy(nextIssueType, parentIssueType);
+      if (!hierarchy.valid) {
+        throw new ValidationError(hierarchy.reason || "Invalid issue hierarchy.");
+      }
+    }
+
+    // Custom workflow transition check when project has a workflow with transitions
+    if (
+      targetProjectId &&
+      existingTask.workflowStatusId &&
+      updates.workflowStatusId &&
+      updates.workflowStatusId !== existingTask.workflowStatusId
+    ) {
+      const wfData = await projectRepo.listWorkflows(targetProjectId, context.orgId);
+      if (wfData.transitions.length > 0) {
+        const currentValues = {
+          title: updates.title ?? existingTask.title,
+          description: updates.description ?? existingTask.description,
+          dueDate: updates.dueDate ?? existingTask.dueDate,
+          storyPoints: updates.storyPoints ?? existingTask.storyPoints,
+          assigneeIds: updates.assigneeIds ?? existingTask.assigneeIds,
+          priority: updates.priority ?? existingTask.priority,
+        };
+        const wfCheck = validateWorkflowTransition({
+          fromStatusId: existingTask.workflowStatusId,
+          toStatusId: updates.workflowStatusId,
+          actorRole: context.role,
+          transitions: wfData.transitions,
+          taskFields: currentValues,
+        });
+        if (!wfCheck.allowed) {
+          throw new ForbiddenError(
+            wfCheck.reason || "Workflow transition not permitted."
+          );
+        }
+      }
+    }
+  }
+
+  // 2. Dependency blocking rule
   if (updates.status === "in_progress" || updates.status === "completed") {
     const dependencies = await repo.getDependencies(taskId);
     const validation = validateDependencyPrerequisites(
@@ -85,8 +184,14 @@ export async function updateTaskUseCase(
     }
   }
 
+  const finalUpdates: UpdateTaskDTO = { ...updates };
+  if (updates.status !== undefined && existingTask && updates.status !== existingTask.status) {
+    finalUpdates.completedAt =
+      updates.status === "completed" ? new Date().toISOString() : null;
+  }
+
   // 3. Persist update in database
-  const updatedTask = await repo.updateTask(taskId, context.orgId, updates);
+  const updatedTask = await repo.updateTask(taskId, context.orgId, finalUpdates);
 
   // 4. Record Activity Log
   const action =
@@ -100,7 +205,7 @@ export async function updateTaskUseCase(
     action,
     entity: "tasks",
     entityId: taskId,
-    diff: updates,
+    diff: finalUpdates,
   });
 
   // 5. Invalidate Dashboard Cache

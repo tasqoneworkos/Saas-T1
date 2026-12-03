@@ -2,7 +2,7 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, Users, User } from "lucide-react";
+import { LayoutDashboard, FolderKanban, MessageSquare, FileText, Video, Search, Sparkles, LifeBuoy, BarChart3, Zap, Users, User } from "lucide-react";
 import {
   DashboardSidebar,
   type NavGroup,
@@ -127,6 +127,51 @@ export default function ManagerLayout({
             href: "/manager/dashboard",
             icon: LayoutDashboard,
           },
+          {
+            name: "Projects",
+            href: "/manager/projects",
+            icon: FolderKanban,
+          },
+          {
+            name: "Team Chat",
+            href: "/manager/chat",
+            icon: MessageSquare,
+          },
+          {
+            name: "Docs & Wiki",
+            href: "/manager/docs",
+            icon: FileText,
+          },
+          {
+            name: "Huddles & Clips",
+            href: "/manager/media",
+            icon: Video,
+          },
+          {
+            name: "Search & TQL",
+            href: "/manager/search",
+            icon: Search,
+          },
+          {
+            name: "AI Copilot",
+            href: "/manager/ai",
+            icon: Sparkles,
+          },
+          {
+            name: "Service Desk",
+            href: "/manager/service-desk",
+            icon: LifeBuoy,
+          },
+          {
+            name: "Reports & KPIs",
+            href: "/manager/reports",
+            icon: BarChart3,
+          },
+          {
+            name: "Automation",
+            href: "/manager/automation",
+            icon: Zap,
+          },
         ],
       },
       {
@@ -156,9 +201,24 @@ export default function ManagerLayout({
   const breadcrumbs = useMemo(() => {
     const team = managerInfo?.teamName || "Squad";
     if (pathname?.includes("/manager/team")) {
-      return [{ label: team }, { label: "Manager" }, { label: "My Team" }];
+      return [
+        { label: team, href: "/manager/dashboard" },
+        { label: "Manager", href: "/manager/dashboard" },
+        { label: "My Team" },
+      ];
     }
-    return [{ label: team }, { label: "Manager" }, { label: "Kanban Board" }];
+    if (pathname?.includes("/manager/profile")) {
+      return [
+        { label: team, href: "/manager/dashboard" },
+        { label: "Manager", href: "/manager/dashboard" },
+        { label: "My Profile" },
+      ];
+    }
+    return [
+      { label: team, href: "/manager/dashboard" },
+      { label: "Manager", href: "/manager/dashboard" },
+      { label: "Kanban Board" },
+    ];
   }, [pathname, managerInfo?.teamName]);
 
   const initials = managerInfo?.fullName

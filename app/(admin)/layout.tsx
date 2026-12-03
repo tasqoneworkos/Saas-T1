@@ -4,10 +4,19 @@ import React, { useEffect, useState, useMemo } from "react";
 import { usePathname } from "next/navigation";
 import {
   LayoutDashboard,
+  FolderKanban,
+  Search,
+  MessageSquare,
+  Zap,
   Users,
   Activity,
   Settings,
   BarChart3,
+  FileText,
+  Video,
+  Shield,
+  Sparkles,
+  LifeBuoy,
   User,
 } from "lucide-react";
 import {
@@ -55,40 +64,28 @@ export default function AdminLayout({
   useEffect(() => {
     async function loadProfile() {
       try {
-        const res = await fetch("/api/v1/dashboard/admin");
-        const json = await res.json();
-        if (json.success && json.data?.adminProfile) {
-          const p = json.data.adminProfile;
+        const [profRes, orgRes] = await Promise.all([
+          fetch("/api/v1/user/profile").catch(() => null),
+          fetch("/api/v1/org/settings").catch(() => null),
+        ]);
+
+        const profJson = profRes && profRes.ok ? await profRes.json() : null;
+        const orgJson = orgRes && orgRes.ok ? await orgRes.json() : null;
+        const p = profJson?.success ? profJson.data : null;
+        const orgName = orgJson?.success ? orgJson.data?.name : undefined;
+
+        if (p) {
           setProfile({
             id: p.id,
             fullName: p.fullName || "Admin User",
             email: p.email || "",
             position: p.position || null,
             phoneNumber: p.phoneNumber || null,
-            orgName: p.orgName || "Organization",
+            orgName: orgName || "Organization",
             role: "admin",
             avatarUrl: p.avatarUrl,
             employeeCode: p.employeeCode,
           });
-        } else {
-          const meRes = await fetch("/api/v1/dashboard/me").catch(() => null);
-          if (meRes && meRes.ok) {
-            const meJson = await meRes.json();
-            if (meJson.success && meJson.data?.profile) {
-              const p = meJson.data.profile;
-              setProfile({
-                id: p.id,
-                fullName: p.fullName || "Admin User",
-                email: p.email || "",
-                position: p.position || null,
-                phoneNumber: p.phoneNumber || null,
-                orgName: p.orgName || "Organization",
-                role: "admin",
-                avatarUrl: p.avatarUrl,
-                employeeCode: p.employeeCode,
-              });
-            }
-          }
         }
       } catch {
         // Non-blocking
@@ -159,6 +156,66 @@ export default function AdminLayout({
             icon: LayoutDashboard,
             badge: null,
           },
+          {
+            name: "Projects",
+            href: "/admin/projects",
+            icon: FolderKanban,
+            badge: null,
+          },
+          {
+            name: "Team Chat",
+            href: "/admin/chat",
+            icon: MessageSquare,
+            badge: null,
+          },
+          {
+            name: "Docs & Wiki",
+            href: "/admin/docs",
+            icon: FileText,
+            badge: null,
+          },
+          {
+            name: "Huddles & Clips",
+            href: "/admin/media",
+            icon: Video,
+            badge: null,
+          },
+          {
+            name: "Enterprise Security",
+            href: "/admin/security",
+            icon: Shield,
+            badge: null,
+          },
+          {
+            name: "Search & TQL",
+            href: "/admin/search",
+            icon: Search,
+            badge: null,
+          },
+          {
+            name: "AI Copilot",
+            href: "/admin/ai",
+            icon: Sparkles,
+            badge: null,
+          },
+          {
+            name: "Service Desk",
+            href: "/admin/service-desk",
+            icon: LifeBuoy,
+            badge: null,
+          },
+          {
+            name: "Reports & KPIs",
+            href: "/admin/reports",
+            icon: BarChart3,
+            badge: null,
+          },
+          {
+            name: "Automation & API",
+            href: "/admin/automation",
+            icon: Zap,
+            badge: null,
+          },
         ],
       },
       {
@@ -211,18 +268,45 @@ export default function AdminLayout({
   const breadcrumbs = useMemo(() => {
     const org = profile?.orgName || "Workspace";
     if (pathname?.includes("/admin/team")) {
-      return [{ label: org }, { label: "Admin" }, { label: "Team & Access" }];
+      return [
+        { label: org, href: "/admin/dashboard" },
+        { label: "Admin", href: "/admin/dashboard" },
+        { label: "Team & Access" },
+      ];
     }
     if (pathname?.includes("/admin/activity")) {
-      return [{ label: org }, { label: "Admin" }, { label: "Activity Log" }];
+      return [
+        { label: org, href: "/admin/dashboard" },
+        { label: "Admin", href: "/admin/dashboard" },
+        { label: "Activity Log" },
+      ];
     }
     if (pathname?.includes("/admin/analytics-debug")) {
-      return [{ label: org }, { label: "Admin" }, { label: "Analytics" }];
+      return [
+        { label: org, href: "/admin/dashboard" },
+        { label: "Admin", href: "/admin/dashboard" },
+        { label: "Analytics" },
+      ];
     }
     if (pathname?.includes("/admin/settings")) {
-      return [{ label: org }, { label: "Admin" }, { label: "Settings" }];
+      return [
+        { label: org, href: "/admin/dashboard" },
+        { label: "Admin", href: "/admin/dashboard" },
+        { label: "Settings" },
+      ];
     }
-    return [{ label: org }, { label: "Admin" }, { label: "Dashboard" }];
+    if (pathname?.includes("/admin/profile")) {
+      return [
+        { label: org, href: "/admin/dashboard" },
+        { label: "Admin", href: "/admin/dashboard" },
+        { label: "My Profile" },
+      ];
+    }
+    return [
+      { label: org, href: "/admin/dashboard" },
+      { label: "Admin", href: "/admin/dashboard" },
+      { label: "Dashboard" },
+    ];
   }, [pathname, profile?.orgName]);
 
   const initials = profile?.fullName

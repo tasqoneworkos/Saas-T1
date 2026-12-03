@@ -126,8 +126,8 @@ export async function requireAuth(): Promise<RequestContext> {
     );
   }
 
-  if (!orgId) {
-    // If role is verified but org_id is unassigned, link to primary organization
+  if (!orgId && role !== "guest") {
+    // If role is verified (non-guest) but org_id is unassigned, link to primary organization
     try {
       const adminClient = createAdminClient();
       const { data: primaryOrg } = await (

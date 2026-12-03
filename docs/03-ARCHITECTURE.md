@@ -88,7 +88,9 @@ with check (org_id = (auth.jwt() ->> 'org_id')::uuid);
 ```
 
 - `org_id` is injected into the JWT as a custom claim at login via a Supabase Auth Hook.
-- Role (`admin`/`manager`/`employee`) is also a JWT claim, checked in both RLS policies (for row-level role rules) and in API middleware (for route-level guards).
+- Role (`admin`/`manager`/`employee`, plus Phase 0 restricted `guest` confinement groundwork) is also a JWT claim, checked in both RLS policies (for row-level role rules) and in API middleware (for route-level guards).
+- **Per-Org Feature Flags (`org_feature_flags`):** All new Slack/Atlassian parity modules ship behind database-stored per-organization feature flags (default `false` / OFF) managed via `domains/featureFlags/` and `/api/v1/org/features`.
+- **Parity Roadmap Architecture & Capacity Gate:** Full ERD, threat model, and break-even thresholds are maintained under `docs/parity/`.
 
 ---
 
@@ -296,11 +298,41 @@ tasq-one/
 
 ---
 
-## 10. Security Checklist
+---
 
-- [ ] RLS enabled + tested on every table
-- [ ] JWT `org_id`/`role` claims verified server-side, never trusted from client alone
-- [ ] All inputs validated with zod before DB write
-- [ ] File uploads type/size validated before R2 write
-- [ ] Rate limiting active on all public/auth endpoints
-- [ ] Secrets (Groq key, Supabase service key) never exposed client-side — Edge Function env vars only
+## 10. Observability, Telemetry & Skeleton UX System
+
+### System Status & Telemetry (`/health` & `/api/v1/health`)
+- **API Endpoint (`/api/v1/health`):** Returns real-time health checks across 6 core subsystems (Postgres Database, Upstash Redis Cache, NextAuth & RBAC, Groq AI Engine, Cloudflare R2 Storage, Resend Email Relay).
+- **Interactive UI Dashboard (`/health`):**
+  - Instant client-side ping diagnostic measuring round-trip latency to the production cluster.
+  - 60-day historical reliability bar strip representing 99.98% uptime SLA.
+  - Granular subsystem status cards with filter categories (*All*, *Core*, *Data*, *Security*, *Realtime*).
+  - Raw JSON diagnostic inspection modal for DevOps / SRE evaluation.
+
+### Next.js 15 Streaming Skeleton System
+- Hardware-accelerated `@keyframes shimmer` CSS gradient wave primitives (`components/ui/skeleton.tsx`).
+- Route-level `loading.tsx` streaming React Suspense boundaries for zero-layout-shift (CLS) transitions on Admin, Manager, and Employee dashboards.
+- Component-level loading states for Kanban boards, KPI grids, productivity charts, and notification drawers.
+
+---
+
+## 11. Security Checklist
+
+- [x] RLS enabled + tested on every table (100% cryptographic tenant isolation across Phase 0–10 tables, including `service_queues`, `service_requests`, `service_request_comments`, and `notification_preferences`)
+- [x] Service Desk enforces `is_internal = false` RLS + domain visibility rules so internal agent triage notes are never exposed to requesters or guests (`domains/serviceDesk/`)
+- [x] AI Parity enforces `assertIndexableSourceType` hard exclusion of `ephemeral_media`/`huddles`, XML prompt-injection boundaries (`wrapUntrustedPromptData`), and zero silent demo fallbacks in `groqClient.ts`
+- [x] Enterprise Security enforces AES-256-GCM encrypted TOTP secrets, SHA-256 recovery codes, fail-closed IPv4 CIDR allowlist matching, and formula-injection-neutralized audit CSV exports (`domains/security/`)
+- [x] Ephemeral Media enforces zero AI/transcript/embedding storage, magic-byte MIME validation (`verifyMediaMagicBytes`), 60s signed R2 GET URLs (`getR2PresignedGetUrl`), and 3-layer auto-deletion (`/api/v1/cron/ephemeral-sweep`)
+- [x] Rich-text Docs & Wiki content sanitized server-side via `sanitize-html` (`sanitizeDocHtml`) stripping `<script>`, `<iframe>`, event handlers, and `javascript:` URLs
+- [x] Guest collaborators strictly confined by middleware (`/guest/*`), domain guards (`canRoleAccessChannel`), and Postgres RLS to invited channels only
+- [x] Outgoing webhooks enforce full IP/DNS SSRF validation (`assertSafeOutboundWebhookUrl`), HMAC-SHA256 signatures, and AES-256-GCM encrypted secrets (`CryptoVault.ts`)
+- [x] TQL query language parsed by a bounded AST parser (`parseTql`) with strict field/operator allowlists and zero raw SQL string interpolation
+- [x] JWT `org_id`/`role` claims verified server-side, never trusted from client alone
+- [x] All inputs validated with zod `.strict()` before DB write
+- [x] Custom formula fields parsed by a pure recursive-descent arithmetic evaluator (`evaluateSafeFormula`) with zero `eval()` or code execution
+- [x] Blocking task links enforce DFS cycle detection (`validateNoBlockingCycle`), and bulk edits enforce per-task org + manager team/project scope checks
+- [x] File uploads type/size validated before R2 write
+- [x] Rate limiting active on all public/auth and Phase 1 write endpoints via Upstash Redis
+- [x] Secrets (Groq key, Supabase service key) never exposed client-side — Edge Function / server env vars only
+

@@ -43,6 +43,7 @@ import {
   AutoRefreshBadge,
 } from "@/components/ui/AutoRefreshControl";
 import { formatTaskDisplay } from "@/lib/utils/taskFormatter";
+import { Skeleton, TaskCardSkeleton } from "@/components/ui/skeleton";
 
 
 // ─── Priority Config ────────────────────────────────────────────────
@@ -392,7 +393,7 @@ export default function EmployeeDashboardPage() {
     "due_date"
   );
 
-  // Profile
+  // Profile (deterministic initial state for SSR/hydration; cached profile hydrated post-mount)
   const [employeeProfile, setEmployeeProfile] = useState({
     id: "",
     employeeCode: "EMP-0001",
@@ -406,6 +407,78 @@ export default function EmployeeDashboardPage() {
     avatarUrl: null as string | null,
     joinedAt: "",
   });
+
+  useEffect(() => {
+    try {
+      const cached = localStorage.getItem("tasq_cached_profile");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && typeof parsed === "object") {
+          setEmployeeProfile((prev) => ({
+            ...prev,
+            id: parsed.id || prev.id,
+            employeeCode:
+              parsed.employeeCode ||
+              (parsed.id
+                ? `EMP-${String(parsed.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toUpperCase()}`
+                : prev.employeeCode),
+            fullName: parsed.fullName || prev.fullName,
+            email: parsed.email || prev.email,
+            role: parsed.role || prev.role,
+            position: parsed.position ?? prev.position,
+            phoneNumber: parsed.phoneNumber ?? prev.phoneNumber,
+            teamId: parsed.teamId ?? prev.teamId,
+            teamName: parsed.teamName || parsed.department || prev.teamName,
+            avatarUrl: parsed.avatarUrl ?? prev.avatarUrl,
+            joinedAt: parsed.createdAt || prev.joinedAt,
+          }));
+        }
+      }
+    } catch {}
+  }, []);
+
+  // Real-time synchronization of profile across dashboard
+  useEffect(() => {
+    const handleProfileUpdated = (e: any) => {
+      const updated = e.detail || e.data?.profile;
+      if (updated) {
+        setEmployeeProfile((prev) => ({
+          ...prev,
+          fullName: updated.fullName || prev.fullName,
+          position:
+            updated.position !== undefined ? updated.position : prev.position,
+          phoneNumber:
+            updated.phoneNumber !== undefined
+              ? updated.phoneNumber
+              : prev.phoneNumber,
+          teamName: updated.department || updated.teamName || prev.teamName,
+          avatarUrl:
+            updated.avatarUrl !== undefined
+              ? updated.avatarUrl
+              : prev.avatarUrl,
+        }));
+      }
+    };
+
+    window.addEventListener("tasq:profile_updated", handleProfileUpdated);
+
+    let bc: BroadcastChannel | null = null;
+    try {
+      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+        bc = new BroadcastChannel("tasq-profile-channel");
+        bc.onmessage = (event) => {
+          if (event.data?.profile) {
+            handleProfileUpdated({ detail: event.data.profile });
+          }
+        };
+      }
+    } catch {}
+
+    return () => {
+      window.removeEventListener("tasq:profile_updated", handleProfileUpdated);
+      if (bc) bc.close();
+    };
+  }, []);
 
   // Buckets
   const [buckets, setBuckets] = useState<{
@@ -457,6 +530,12 @@ export default function EmployeeDashboardPage() {
       if (json.success && json.data) {
         if (json.data.profile) {
           setEmployeeProfile(json.data.profile);
+          try {
+            localStorage.setItem(
+              "tasq_cached_profile",
+              JSON.stringify(json.data.profile)
+            );
+          } catch {}
         }
         setBuckets({
           dueToday: json.data.dueToday || [],
@@ -939,7 +1018,11 @@ export default function EmployeeDashboardPage() {
             </div>
           </div>
           <div className="text-2xl font-black text-slate-900 dark:text-white sm:text-3xl">
-            {totalTasksCount}
+            {isLoading && totalTasksCount === 0 ? (
+              <Skeleton className="h-8 w-14 rounded-md" />
+            ) : (
+              totalTasksCount
+            )}
           </div>
           <div className="text-[11px] font-medium text-slate-500 group-hover:text-blue-600 dark:text-slate-400 dark:group-hover:text-blue-400">
             In your queue →
@@ -958,7 +1041,11 @@ export default function EmployeeDashboardPage() {
             </div>
           </div>
           <div className="text-2xl font-black text-amber-600 dark:text-amber-400 sm:text-3xl">
-            {inProgressCount}
+            {isLoading && totalTasksCount === 0 ? (
+              <Skeleton className="h-8 w-14 rounded-md" />
+            ) : (
+              inProgressCount
+            )}
           </div>
           <div className="text-[11px] font-medium text-slate-500 group-hover:text-amber-600 dark:text-slate-400 dark:group-hover:text-amber-400">
             Actively working →
@@ -997,7 +1084,13 @@ export default function EmployeeDashboardPage() {
                 : "text-slate-900 dark:text-white"
             }`}
           >
-            {overdueCount > 0 ? overdueCount : dueSoonCount}
+            {isLoading && totalTasksCount === 0 ? (
+              <Skeleton className="h-8 w-14 rounded-md" />
+            ) : overdueCount > 0 ? (
+              overdueCount
+            ) : (
+              dueSoonCount
+            )}
           </div>
           <div
             className={`text-[11px] font-medium ${
@@ -1022,12 +1115,17 @@ export default function EmployeeDashboardPage() {
             </div>
           </div>
           <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400 sm:text-3xl">
-            {completedTasksCount}
+            {isLoading && totalTasksCount === 0 ? (
+              <Skeleton className="h-8 w-14 rounded-md" />
+            ) : (
+              completedTasksCount
+            )}
           </div>
           <div className="text-[11px] font-medium text-slate-500 group-hover:text-emerald-600 dark:text-slate-400 dark:group-hover:text-emerald-400">
             {completionRate}% completion →
           </div>
         </div>
+
       </div>
 
       {/* ── Filter Toolbar & View Switcher ── */}
@@ -1183,12 +1281,9 @@ export default function EmployeeDashboardPage() {
 
       {/* ── Main Task View Content ── */}
       {isLoading ? (
-        <div className="animate-pulse space-y-3">
-          {[...Array(4)].map((_, i) => (
-            <div
-              key={i}
-              className="h-20 rounded-2xl border border-slate-200 bg-white dark:border-slate-800 dark:bg-slate-900"
-            />
+        <div className="grid grid-cols-1 gap-4 sm:grid-cols-2 lg:grid-cols-3">
+          {Array.from({ length: 6 }).map((_, i) => (
+            <TaskCardSkeleton key={i} />
           ))}
         </div>
       ) : viewMode === "list" ? (

@@ -120,6 +120,23 @@ describe("Prompt 38: Strict 3-Way RBAC Routing & Security Matrix", () => {
     it("Allows Employee to access /employee/dashboard", () => {
       expect(evaluateRoleAccess("employee", "/employee/dashboard")).toBeNull();
     });
+
+    it("Blocks Guest from accessing Admin, Manager, and Employee routes and confines to /guest/dashboard", () => {
+      expect(evaluateRoleAccess("guest", "/admin/dashboard")).toBe("/guest/dashboard");
+      expect(evaluateRoleAccess("guest", "/manager/dashboard")).toBe("/guest/dashboard");
+      expect(evaluateRoleAccess("guest", "/employee/dashboard")).toBe("/guest/dashboard");
+      expect(evaluateRoleAccess("guest", "/guest/dashboard")).toBeNull();
+    });
+
+    it("Blocks Admin, Manager, and Employee from accessing /guest/* routes", () => {
+      expect(evaluateRoleAccess("admin", "/guest/dashboard")).toBe("/admin/dashboard");
+      expect(evaluateRoleAccess("manager", "/guest/dashboard")).toBe("/manager/dashboard");
+      expect(evaluateRoleAccess("employee", "/guest/dashboard")).toBe("/employee/dashboard");
+    });
+
+    it("Fails closed to /login on unrecognized role strings", () => {
+      expect(evaluateRoleAccess("superadmin", "/admin/dashboard")).toBe("/login");
+    });
   });
 
   // ── 2. INVITE PERMISSION HIERARCHY ─────────────────────────────────────────

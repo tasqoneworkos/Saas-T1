@@ -25,7 +25,7 @@ _Assign with absolute clarity, track live execution in real time, and eliminate 
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Turnstile_%26_R2-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://cloudflare.com/)
 [![Groq AI](https://img.shields.io/badge/Groq_AI-Llama_3.3_70B-F55036?style=for-the-badge)](https://groq.com/)
 [![Redis](https://img.shields.io/badge/Upstash_Redis-Multi--Layer_Cache-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://upstash.com/)
-[![Tests](https://img.shields.io/badge/Tests-75_Passed-22C55E?style=for-the-badge&logo=vitest&logoColor=white)](./tests)
+[![Tests](https://img.shields.io/badge/Tests-84_Passed-22C55E?style=for-the-badge&logo=vitest&logoColor=white)](./tests)
 [![License](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](./LICENSE)
 
 <br/>
@@ -48,7 +48,7 @@ _Assign with absolute clarity, track live execution in real time, and eliminate 
 │  Quick Navigation:                                                                     │
 │  [Overview](#-overview)  •  [v2.8 Highlights](#-whats-new-in-v28)  •  [Architecture](#-architecture--data-flow)  │
 │  [Features](#-core-capabilities)  •  [RBAC Portals](#-role-based-access-portals)  •  [Cloudflare & Supabase](#-cloudflare--supabase-reconfiguration-guide) │
-│  [Quick Start](#-quick-start)  •  [Security](#-enterprise-security--compliance)  •  [Verification](#-production-readiness-evidence)  │
+│  [Quick Start](#-quick-start)  •  [Security](#-enterprise-security--compliance)  •  [Rollback Procedure](./docs/DEPLOY-ROLLBACK.md)  │
 └────────────────────────────────────────────────────────────────────────────────────────┘
 ```
 
@@ -86,8 +86,8 @@ Traditional project management tools are bogged down by sluggish waterfall queri
 │  🔔 Redesigned High-Z Notification Hub │  z-[70] modal-safe panel, All/Unread tabs, audio│
 │  🚪 Showcase Logout Routing            │  Logout routes to public interactive sandbox (/)│
 │  ⏱️ Clean Human-Readable Time Diffs    │  Eliminated `NaNd ago` timestamp parsing bugs   │
-│  🛡️ Resilient RBAC & Team UUID Mapping │  Safe soft-deletion columns & dept slug mapping │
-│  🧪 75 Vitest Tests Passing            │  Expanded test suite passing with zero failures │
+│  🔒 Resilient RBAC & Team UUID Mapping │  Safe soft-deletion columns & dept slug mapping │
+│  ✅ 84 Vitest Tests Passing            │  Expanded test suite passing with zero failures │
 └────────────────────────────────────────┴─────────────────────────────────────────────────┘
 ```
 
@@ -344,7 +344,7 @@ Open [http://localhost:3000](http://localhost:3000) in your browser.
 ### 5 · Execute Test Suite
 
 ```bash
-npm test              # Run Vitest test suites (75 passed)
+npm test              # Run Vitest test suites (84 passed)
 npx tsc --noEmit      # Validate complete TypeScript typing
 npm run lint          # Run ESLint across all files
 npm run build         # Verify production build compilation
@@ -370,9 +370,10 @@ npm run build         # Verify production build compilation
 [PostgreSQL Kernel RLS] ──► (auth.jwt() ->> 'org_id'::uuid strict isolation)
 ```
 
-- **Fail-Closed Privilege Defense:** `verifyRole` strictly rejects missing or unauthenticated roles with HTTP 403. Self-escalation via user metadata updates is blocked.
+- **Fail-Closed Privilege Defense:** `requireRole` and `middleware.ts` reject missing, unauthenticated, or unrecognized roles. Self-escalation via user metadata or profile updates is blocked by RLS.
 - **Composite Brute-Force Shield:** Login rate limiting is composite-keyed on `auth:login:${ip}:${email}`, preventing credential stuffing even across rotating IP addresses.
-- **DPDP Act 2023 & GDPR Compliant:** Customer workspace data is never used to train public models. Audit trails provide verifiable accountability.
+- **Privacy & Audit Controls:** Customer workspace data is never used to train public models. `activity_logs` and DPDP-style org export/deletion workflows are implemented (`domains/activity/`, `domains/organization/`); see [Privacy Policy](./docs/16-PRIVACY-POLICY.md) and [Security Policy](./docs/18-SECURITY-POLICY.md).
+- **Slack & Atlassian Parity Roadmap (Phases 0–10 Implemented):** Per-organization feature flags (`org_feature_flags`, default OFF) and restricted `guest` role confinement (`docs/parity/GAP-ANALYSIS.md`), Phase 1 Work Management V2 (`work_management_v2`), Phase 2 Global Search & TQL (`advanced_search`), Phase 3 Reporting & Analytics (`analytics_reports`), Phase 4 Automation, Public API & Integrations (`automation_engine`, `public_api`, `outgoing_webhooks`, `integrations_hub`), Phase 5 Team Chat & Guest Access (`team_chat`, `guest_access`), Phase 6 Docs, Wiki & Whiteboards (`docs_wiki`, `whiteboard_canvas`), Phase 7 Ephemeral Huddles & Clips (`ephemeral_huddles`, `ephemeral_clips`), Phase 8 Enterprise Security & Governance (`enterprise_security`), Phase 9 AI Parity (`ai_parity`), and Phase 10 Service Desk, Notification Preferences, Mobile Capacitor & i18n (`service_desk`, `i18n_hi`: Queues, SLA Timers, Internal vs Public Replies, Digest/Quiet Hours preferences, `capacitor.config.ts`, and English/Hindi localization under `domains/serviceDesk/` & `shared/i18n/`).
 
 ---
 
@@ -382,15 +383,18 @@ As verified in the test suite and production build pipeline:
 
 ```text
 ✓ tests/integration/auth_rate_limiting.test.ts (10 tests)
-✓ tests/integration/services.test.ts (9 tests)
+✓ tests/integration/services.test.ts (11 tests)
 ✓ tests/rls/cross_role_routing.test.ts (20 tests)
 ✓ tests/domains/task_business_rules.test.ts (4 tests)
+✓ tests/domains/task_reallocation_and_deletion.test.ts (14 tests)
 ✓ tests/integration/logout_redirect.test.ts (3 tests)
 ✓ tests/domains/hierarchy_visibility.test.ts (7 tests)
+✓ tests/integration/manager_idor_api.test.ts (2 tests)
+✓ tests/integration/r2_cleanup_cron.test.ts (3 tests)
 ✓ tests/rls/multi_tenant_isolation.test.ts (12 tests | 2 skipped without Docker DB)
 
-Test Files: 8 passed (8)
-Tests:      75 passed | 2 skipped (77)
+Test Files: 10 passed (10)
+Tests:      84 passed | 2 skipped (86)
 TypeScript: 0 errors (npx tsc --noEmit)
 ESLint:     0 warnings, 0 errors (npm run lint)
 Build:      39 static pages, 49 total routes compiled successfully (npm run build)

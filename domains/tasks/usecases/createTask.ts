@@ -1,30 +1,51 @@
 import { RequestContext } from "@/shared/types/context";
-import { Task, CreateTaskDTO } from "../entities/Task";
-import { ITaskRepository, taskRepository } from "../repository/taskRepository";
 import {
-  IUserRepository,
-  userRepository,
-} from "@/domains/users/repository/userRepository";
+  Task,
+  CreateTaskDTO,
+  validateIssueHierarchy,
+} from "../entities/Task";
+import { ITaskRepository, taskRepository } from "../repository/taskRepository";
 import { invalidateOrgDashboardCache } from "@/infrastructure/redis/redisClient";
 import { recordActivityLogUseCase } from "@/domains/activity";
+import {
+  IProjectRepository,
+  projectRepository,
+} from "@/domains/projects/repository/projectRepository";
+import { assertOrgFeatureEnabledUseCase } from "@/domains/featureFlags";
+import {
+  NotFoundError,
+  ValidationError,
+} from "@/shared/errors/domainErrors";
 
-import { ValidationError } from "@/shared/errors/domainErrors";
+function hasPhase1CreateFields(data: CreateTaskDTO): boolean {
+  return Boolean(
+    data.projectId ||
+      data.sprintId ||
+      data.parentTaskId ||
+      data.issueType ||
+      data.workflowStatusId ||
+      data.storyPoints !== undefined ||
+      data.originalEstimateMinutes !== undefined ||
+      data.remainingEstimateMinutes !== undefined ||
+      data.startDate ||
+      data.componentId ||
+      data.releaseId ||
+      data.templateId ||
+      (data.labelIds && data.labelIds.length > 0)
+  );
+}
 
 export async function createTaskUseCase(
   context: RequestContext,
   data: CreateTaskDTO,
   repo: ITaskRepository = taskRepository,
-  userRepo: IUserRepository = userRepository
+  projectRepo: IProjectRepository = projectRepository
 ): Promise<Task> {
   // Validate that no assignee is a soft-deleted/deactivated employee
   if (data.assigneeIds && data.assigneeIds.length > 0) {
-    const profiles = await Promise.all(
-      data.assigneeIds.map((id) =>
-        userRepo.getProfileById(id).catch(() => null)
-      )
-    );
+    const profiles = await repo.getProfilesForValidation(data.assigneeIds);
     for (const p of profiles) {
-      if (p?.deletedAt) {
+      if (p.deletedAt) {
         throw new ValidationError(
           `Cannot assign task to deactivated user: ${p.fullName || p.id}`
         );
@@ -32,15 +53,62 @@ export async function createTaskUseCase(
     }
   }
 
-  // If teamId not explicitly provided, resolve creator's team or default workspace team
+  let issueKey: string | null = data.issueKey ?? null;
   let resolvedTeamId = data.teamId;
+
+  if (hasPhase1CreateFields(data)) {
+    await assertOrgFeatureEnabledUseCase(context, "work_management_v2");
+
+    if (data.projectId) {
+      const project = await projectRepo.getProjectById(
+        data.projectId,
+        context.orgId
+      );
+      if (!project) {
+        throw new NotFoundError("Project not found in your organization.");
+      }
+      if (!resolvedTeamId && project.teamId) {
+        resolvedTeamId = project.teamId;
+      }
+      if (!issueKey) {
+        issueKey = await projectRepo.allocateIssueKey(
+          data.projectId,
+          context.orgId
+        );
+      }
+    }
+
+    const issueType = data.issueType || "task";
+    let parentIssueType: Task["issueType"] | null = null;
+    if (data.parentTaskId) {
+      const parent = await repo.getTaskById(data.parentTaskId, context.orgId);
+      if (!parent) {
+        throw new NotFoundError("Parent task not found in your organization.");
+      }
+      if (data.projectId && parent.projectId && parent.projectId !== data.projectId) {
+        throw new ValidationError(
+          "Parent task must belong to the same project."
+        );
+      }
+      parentIssueType = parent.issueType || "task";
+    }
+
+    const hierarchyCheck = validateIssueHierarchy(issueType, parentIssueType);
+    if (!hierarchyCheck.valid) {
+      throw new ValidationError(
+        hierarchyCheck.reason || "Invalid issue hierarchy."
+      );
+    }
+  }
+
+  // If teamId not explicitly provided, resolve creator's team or default
   if (!resolvedTeamId) {
     try {
-      const profile = await userRepo.getProfileById(context.userId);
-      if (profile?.teamId) {
-        resolvedTeamId = profile.teamId;
+      const teamId = await repo.getProfileTeamId(context.userId);
+      if (teamId) {
+        resolvedTeamId = teamId;
       } else {
-        resolvedTeamId = await userRepo.ensureDefaultTeam(context.orgId);
+        resolvedTeamId = await repo.ensureDefaultTeam(context.orgId);
       }
     } catch {
       // Non-blocking fallback
@@ -49,31 +117,22 @@ export async function createTaskUseCase(
 
   const taskPayload: CreateTaskDTO = {
     ...data,
+    issueKey: issueKey ?? undefined,
     teamId: resolvedTeamId || null,
   };
 
-  const task = await repo.createTask(
-    context.orgId,
-    context.userId,
-    taskPayload
-  );
+  const task = await repo.createTask(context.orgId, context.userId, taskPayload);
 
-  // If assignees were specified, ensure they are also assigned to the squad
   if (data.assigneeIds && data.assigneeIds.length > 0 && resolvedTeamId) {
     for (const assigneeId of data.assigneeIds) {
       try {
-        await userRepo.assignUserToTeam(
-          assigneeId,
-          context.orgId,
-          resolvedTeamId
-        );
+        await repo.assignUserToTeam(assigneeId, context.orgId, resolvedTeamId);
       } catch {
         // Non-blocking
       }
     }
   }
 
-  // Record Activity Log
   await recordActivityLogUseCase({
     orgId: context.orgId,
     actorId: context.userId,
@@ -85,10 +144,12 @@ export async function createTaskUseCase(
       priority: data.priority,
       status: data.status,
       assigneeIds: data.assigneeIds,
+      projectId: data.projectId,
+      issueKey: task.issueKey,
+      issueType: task.issueType,
     },
   });
 
-  // Invalidate Dashboard Cache
   await invalidateOrgDashboardCache(context.orgId, resolvedTeamId);
 
   return task;

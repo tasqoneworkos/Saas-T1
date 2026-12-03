@@ -4,7 +4,8 @@ import {
   IDashboardRepository,
   dashboardRepository,
 } from "../repository/dashboardRepository";
-import { userRepository } from "@/domains/users/repository/userRepository";
+import { userRepository } from "@/domains/users";
+import { computeTeamVelocityDays } from "@/domains/reports/entities/AnalyticsMetrics";
 
 export async function getAdminDashboardUseCase(
   context: RequestContext,
@@ -100,24 +101,7 @@ export async function getAdminDashboardUseCase(
     await redisSet(chartCacheKey, timeline, 60);
   }
 
-  const completedTaskItems = tasks.filter(
-    (t: any) => t.status === "completed" && t.created_at && t.updated_at
-  );
-  const totalCompletionDurationDays = completedTaskItems.reduce(
-    (acc: number, t: any) => {
-      const created = new Date(t.created_at).getTime();
-      const updated = new Date(t.updated_at).getTime();
-      const diffDays = Math.max(0, (updated - created) / (1000 * 60 * 60 * 24));
-      return acc + diffDays;
-    },
-    0
-  );
-  const teamVelocityDays =
-    completedTaskItems.length > 0
-      ? Math.round(
-          (totalCompletionDurationDays / completedTaskItems.length) * 10
-        ) / 10
-      : 0;
+  const teamVelocityDays = computeTeamVelocityDays(tasks);
 
   const aggregateData = {
     adminProfile,

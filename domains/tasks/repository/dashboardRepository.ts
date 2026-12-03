@@ -43,7 +43,7 @@ export class SupabaseDashboardRepository implements IDashboardRepository {
     const client = this.getClient();
     let query = (client.from("tasks") as any)
       .select(
-        "id, title, description, status, priority, due_date, created_at, updated_at, team_id, created_by"
+        "id, title, description, status, priority, due_date, created_at, updated_at, completed_at, team_id, created_by"
       )
       .eq("org_id", orgId)
       .order("created_at", { ascending: false });
@@ -59,7 +59,7 @@ export class SupabaseDashboardRepository implements IDashboardRepository {
         const adminClient = createAdminClient();
         const { data: adminTasks } = await (adminClient.from("tasks") as any)
           .select(
-            "id, title, description, status, priority, due_date, created_at, updated_at, team_id, created_by"
+            "id, title, description, status, priority, due_date, created_at, updated_at, completed_at, team_id, created_by"
           )
           .eq("org_id", orgId)
           .order("created_at", { ascending: false });
@@ -83,7 +83,7 @@ export class SupabaseDashboardRepository implements IDashboardRepository {
         if (seedResult.success && seedResult.tasksCount > 0) {
           const { data: seeded } = await (client.from("tasks") as any)
             .select(
-              "id, title, description, status, priority, due_date, created_at, updated_at, team_id, created_by"
+              "id, title, description, status, priority, due_date, created_at, updated_at, completed_at, team_id, created_by"
             )
             .eq("org_id", orgId)
             .order("created_at", { ascending: false });
@@ -99,7 +99,7 @@ export class SupabaseDashboardRepository implements IDashboardRepository {
         const adminClient = createAdminClient();
         const { data: adminTasks } = await (adminClient.from("tasks") as any)
           .select(
-            "id, title, description, status, priority, due_date, created_at, updated_at, team_id, created_by"
+            "id, title, description, status, priority, due_date, created_at, updated_at, completed_at, team_id, created_by"
           )
           .eq("org_id", orgId)
           .order("created_at", { ascending: false });
@@ -147,7 +147,7 @@ export class SupabaseDashboardRepository implements IDashboardRepository {
 
     let query = (client.from("tasks") as any)
       .select(
-        "id, title, description, status, priority, due_date, created_at, updated_at, team_id, created_by"
+        "id, title, description, status, priority, due_date, created_at, updated_at, completed_at, team_id, created_by"
       )
       .eq("org_id", orgId)
       .order("created_at", { ascending: false });
@@ -168,7 +168,7 @@ export class SupabaseDashboardRepository implements IDashboardRepository {
         const adminClient = createAdminClient();
         const { data: adminTasks } = await (adminClient.from("tasks") as any)
           .select(
-            "id, title, description, status, priority, due_date, created_at, updated_at, team_id, created_by"
+            "id, title, description, status, priority, due_date, created_at, updated_at, completed_at, team_id, created_by"
           )
           .eq("org_id", orgId)
           .order("created_at", { ascending: false });
@@ -182,7 +182,7 @@ export class SupabaseDashboardRepository implements IDashboardRepository {
         const adminClient = createAdminClient();
         const { data: adminTasks } = await (adminClient.from("tasks") as any)
           .select(
-            "id, title, description, status, priority, due_date, created_at, updated_at, team_id, created_by"
+            "id, title, description, status, priority, due_date, created_at, updated_at, completed_at, team_id, created_by"
           )
           .eq("org_id", orgId)
           .order("created_at", { ascending: false });

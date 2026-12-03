@@ -41,6 +41,11 @@ import {
   useAutoRefresh,
   AutoRefreshBadge,
 } from "@/components/ui/AutoRefreshControl";
+import {
+  Skeleton,
+  KanbanBoardSkeleton,
+  ChartSkeleton,
+} from "@/components/ui/skeleton";
 
 export default function ManagerDashboardPage() {
   const [viewMode, setViewMode] = useState<"kanban" | "analytics">("kanban");
@@ -52,7 +57,7 @@ export default function ManagerDashboardPage() {
   const [cacheStatus, setCacheStatus] = useState<string>("live");
   const [copiedId, setCopiedId] = useState(false);
 
-  // Manager Profile Info
+  // Manager Profile Info (deterministic initial state for SSR/hydration; cached profile hydrated post-mount)
   const [managerProfile, setManagerProfile] = useState<{
     id: string;
     managerCode: string;
@@ -72,6 +77,34 @@ export default function ManagerDashboardPage() {
     teamName: "Sprint Lead Squad",
     avatarUrl: null,
   });
+
+  useEffect(() => {
+    try {
+      const cached = localStorage.getItem("tasq_cached_profile");
+      if (cached) {
+        const parsed = JSON.parse(cached);
+        if (parsed && typeof parsed === "object") {
+          setManagerProfile((prev) => ({
+            ...prev,
+            id: parsed.id || prev.id,
+            managerCode:
+              parsed.employeeCode ||
+              (parsed.id
+                ? `MGR-${String(parsed.id).replace(/[^a-zA-Z0-9]/g, "").slice(0, 6).toUpperCase()}`
+                : prev.managerCode),
+            fullName: parsed.fullName || prev.fullName,
+            email: parsed.email || prev.email,
+            role: parsed.role || prev.role,
+            teamId: parsed.teamId ?? prev.teamId,
+            teamName: parsed.teamName || parsed.department || prev.teamName,
+            avatarUrl: parsed.avatarUrl ?? prev.avatarUrl,
+          }));
+        }
+      }
+    } catch {}
+  }, []);
+
+
 
   // Client-hydrated greeting based on user's local timezone
   const [greeting, setGreeting] = useState<{
@@ -186,6 +219,50 @@ export default function ManagerDashboardPage() {
   // Initial data load on mount
   useEffect(() => {
     fetchAllData(false);
+  }, [fetchAllData]);
+
+  // Real-time synchronization of manager profile & team squad roster across workspace
+  useEffect(() => {
+    const handleProfileUpdated = (e: any) => {
+      const updated = e.detail || e.data?.profile;
+      if (updated) {
+        setManagerProfile((prev) => ({
+          ...prev,
+          fullName: updated.fullName || prev.fullName,
+          teamName: updated.department || updated.teamName || prev.teamName,
+          avatarUrl:
+            updated.avatarUrl !== undefined
+              ? updated.avatarUrl
+              : prev.avatarUrl,
+        }));
+      }
+      // Re-fetch members and tasks so squad assignees roster immediately reflects the update
+      fetchAllData(true);
+    };
+
+    window.addEventListener("tasq:profile_updated", handleProfileUpdated);
+
+    let bc: BroadcastChannel | null = null;
+    let actBc: BroadcastChannel | null = null;
+    try {
+      if (typeof window !== "undefined" && "BroadcastChannel" in window) {
+        bc = new BroadcastChannel("tasq-profile-channel");
+        bc.onmessage = (event) => {
+          handleProfileUpdated({ detail: event.data?.profile });
+        };
+
+        actBc = new BroadcastChannel("tasq-activity-channel");
+        actBc.onmessage = () => {
+          fetchAllData(true);
+        };
+      }
+    } catch {}
+
+    return () => {
+      window.removeEventListener("tasq:profile_updated", handleProfileUpdated);
+      if (bc) bc.close();
+      if (actBc) actBc.close();
+    };
   }, [fetchAllData]);
 
   const { isRefreshing, triggerManual } = useAutoRefresh(() =>
@@ -454,11 +531,25 @@ export default function ManagerDashboardPage() {
             );
           })}
 
-          {orgMembers.length === 0 && (
-            <div className="py-2 text-xs text-slate-400">
-              Loading team squad members...
-            </div>
-          )}
+          {orgMembers.length === 0 &&
+            (isLoading ? (
+              Array.from({ length: 5 }).map((_, i) => (
+                <div
+                  key={i}
+                  className="flex flex-shrink-0 items-center gap-2.5 rounded-xl border border-slate-200/60 bg-slate-50 p-2 dark:border-slate-700 dark:bg-slate-900/60"
+                >
+                  <Skeleton className="h-8 w-8 rounded-full" />
+                  <div className="space-y-1">
+                    <Skeleton className="h-3.5 w-20 rounded" />
+                    <Skeleton className="h-2.5 w-12 rounded" />
+                  </div>
+                </div>
+              ))
+            ) : (
+              <div className="py-2 text-xs text-slate-400">
+                No team members found.
+              </div>
+            ))}
         </div>
       </div>
 
@@ -470,7 +561,11 @@ export default function ManagerDashboardPage() {
             <Clock className="h-4 w-4 text-blue-500" />
           </div>
           <div className="text-2xl font-black text-slate-900 dark:text-white">
-            {liveKpis.activeTasks}
+            {isLoading && tasks.length === 0 ? (
+              <Skeleton className="h-8 w-14 rounded-md" />
+            ) : (
+              liveKpis.activeTasks
+            )}
           </div>
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             In sprint execution
@@ -487,7 +582,11 @@ export default function ManagerDashboardPage() {
           <div
             className={`text-2xl font-black ${liveKpis.overdueTasks > 0 ? "text-rose-600 dark:text-rose-400" : "text-slate-900 dark:text-white"}`}
           >
-            {liveKpis.overdueTasks}
+            {isLoading && tasks.length === 0 ? (
+              <Skeleton className="h-8 w-14 rounded-md" />
+            ) : (
+              liveKpis.overdueTasks
+            )}
           </div>
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             Require manager review
@@ -500,7 +599,11 @@ export default function ManagerDashboardPage() {
             <CheckCircle2 className="h-4 w-4 text-emerald-500" />
           </div>
           <div className="text-2xl font-black text-emerald-600 dark:text-emerald-400">
-            {liveKpis.completionRate}%
+            {isLoading && tasks.length === 0 ? (
+              <Skeleton className="h-8 w-16 rounded-md" />
+            ) : (
+              `${liveKpis.completionRate}%`
+            )}
           </div>
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             {liveKpis.completedTasks} of {liveKpis.totalTasks} tasks done
@@ -513,9 +616,13 @@ export default function ManagerDashboardPage() {
             <TrendingUp className="h-4 w-4 text-indigo-500" />
           </div>
           <div className="text-2xl font-black text-slate-900 dark:text-white">
-            {liveKpis.teamVelocityDays > 0
-              ? `${liveKpis.teamVelocityDays}d`
-              : "N/A"}
+            {isLoading && tasks.length === 0 ? (
+              <Skeleton className="h-8 w-16 rounded-md" />
+            ) : liveKpis.teamVelocityDays > 0 ? (
+              `${liveKpis.teamVelocityDays}d`
+            ) : (
+              "N/A"
+            )}
           </div>
           <div className="text-[11px] font-medium text-slate-500 dark:text-slate-400">
             Avg cycle time
@@ -524,15 +631,25 @@ export default function ManagerDashboardPage() {
       </div>
 
       {/* Main View Area */}
-      {viewMode === "kanban" && (
-        <KanbanBoard orgMembers={orgMembers} orgId={orgId} />
-      )}
+      {viewMode === "kanban" &&
+        (isLoading && tasks.length === 0 ? (
+          <KanbanBoardSkeleton />
+        ) : (
+          <KanbanBoard
+            orgMembers={orgMembers}
+            orgId={orgId}
+            userRole="manager"
+          />
+        ))}
 
-      {viewMode === "analytics" && (
-        <div className="space-y-6">
-          <ProductivityChart data={chartData} />
-        </div>
-      )}
+      {viewMode === "analytics" &&
+        (isLoading && chartData.length === 0 ? (
+          <ChartSkeleton title="Sprint Velocity & Task Trend" />
+        ) : (
+          <div className="space-y-6">
+            <ProductivityChart data={chartData} />
+          </div>
+        ))}
 
       {/* Task Creation Modal with Live Real Members */}
       {isTaskModalOpen && (

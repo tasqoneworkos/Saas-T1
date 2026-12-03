@@ -1,6 +1,7 @@
 import { z } from "zod";
 
 export const presignedUrlRequestSchema = z.object({
+  action: z.string().optional(),
   fileName: z.string().min(1).max(255),
   fileType: z
     .string()
@@ -18,6 +19,7 @@ export const presignedUrlRequestSchema = z.object({
 });
 
 export const createAttachmentSchema = z.object({
+  action: z.string().optional(),
   fileName: z.string().min(1, "Link/File title is required").max(255),
   fileUrl: z
     .string()
