@@ -220,12 +220,12 @@ export function DashboardSidebar({
     const isCollapsed = !isMobile && collapsed;
 
     return (
-      <div className="flex h-full flex-col justify-between">
+      <div className="flex h-full min-h-0 flex-col justify-between overflow-hidden">
         {/* Top Section */}
-        <div className="flex flex-col">
+        <div className="flex min-h-0 flex-1 flex-col overflow-hidden">
           {/* Brand Header */}
           <div
-            className={`flex h-[76px] items-center border-b border-slate-200/70 dark:border-slate-800/80 ${
+            className={`flex h-[76px] flex-shrink-0 items-center border-b border-slate-200/70 dark:border-slate-800/80 ${
               isCollapsed
                 ? "justify-center px-2"
                 : "justify-between px-4 sm:px-5"
@@ -266,7 +266,7 @@ export function DashboardSidebar({
 
           {/* Workspace Scope Banner (fully clickable -> homeHref) */}
           {!isCollapsed ? (
-            <div className="px-3.5 pt-3.5 pb-1">
+            <div className="flex-shrink-0 px-3.5 pt-3.5 pb-1">
               <div
                 className={`relative overflow-hidden rounded-2xl border border-slate-200/80 bg-gradient-to-br ${roleConfig.glowBg} shadow-xs transition-all duration-150 hover:border-indigo-400/50 hover:shadow-sm dark:border-slate-800 dark:hover:border-indigo-500/40`}
               >
@@ -331,7 +331,7 @@ export function DashboardSidebar({
             </div>
           ) : (
             /* Collapsed mini workspace badge */
-            <div className="flex justify-center py-2.5 border-b border-slate-100 dark:border-slate-800/60">
+            <div className="flex flex-shrink-0 justify-center py-2.5 border-b border-slate-100 dark:border-slate-800/60">
               <Link
                 href={homeHref}
                 prefetch={true}
@@ -346,7 +346,7 @@ export function DashboardSidebar({
 
           {/* Navigation Links List */}
           <div
-            className={`flex-1 overflow-y-auto ${
+            className={`min-h-0 flex-1 overflow-y-auto overscroll-contain ${
               isCollapsed ? "px-2.5 py-3 space-y-1.5" : "px-3 py-3 space-y-4"
             }`}
           >
@@ -458,7 +458,7 @@ export function DashboardSidebar({
                 : "/employee/profile";
 
           return (
-            <div className="border-t border-slate-200/80 p-3 dark:border-slate-800">
+            <div className="flex-shrink-0 border-t border-slate-200/80 p-3 dark:border-slate-800">
               {isCollapsed ? (
                 <div className="flex flex-col items-center gap-2">
                   <Link
@@ -534,7 +534,7 @@ export function DashboardSidebar({
     <>
       {/* ── Desktop Collapsible Sidebar ── */}
       <aside
-        className={`relative sticky top-0 z-30 hidden h-screen flex-shrink-0 flex-col border-r border-slate-200/80 bg-white/90 backdrop-blur-xl transition-all duration-300 ease-in-out dark:border-slate-800/80 dark:bg-slate-900/90 md:flex ${
+        className={`relative sticky top-0 z-30 hidden h-screen max-h-screen flex-shrink-0 flex-col border-r border-slate-200/80 bg-white/90 backdrop-blur-xl transition-all duration-300 ease-in-out dark:border-slate-800/80 dark:bg-slate-900/90 md:flex ${
           collapsed ? "w-[76px]" : "w-[264px]"
         }`}
       >

@@ -18,14 +18,14 @@ _Assign with absolute clarity, track live execution in real time, and eliminate 
 
 <br/>
 
-[![Version](https://img.shields.io/badge/⚡_VERSION-2.8_Production_Ready-6366F1?style=for-the-badge)](https://tasq-one.onrender.com)
+[![Version](https://img.shields.io/badge/⚡_VERSION-3.0.0_Slack_%26_Atlassian_Parity-6366F1?style=for-the-badge)](https://tasq-one.onrender.com)
 [![Next.js](https://img.shields.io/badge/Next.js-15.5.25-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres_RLS-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
 [![Cloudflare](https://img.shields.io/badge/Cloudflare-Turnstile_%26_R2-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://cloudflare.com/)
 [![Groq AI](https://img.shields.io/badge/Groq_AI-Llama_3.3_70B-F55036?style=for-the-badge)](https://groq.com/)
 [![Redis](https://img.shields.io/badge/Upstash_Redis-Multi--Layer_Cache-DC382D?style=for-the-badge&logo=redis&logoColor=white)](https://upstash.com/)
-[![Tests](https://img.shields.io/badge/Tests-84_Passed-22C55E?style=for-the-badge&logo=vitest&logoColor=white)](./tests)
+[![Tests](https://img.shields.io/badge/Tests-153_Passed-22C55E?style=for-the-badge&logo=vitest&logoColor=white)](./tests)
 [![License](https://img.shields.io/badge/License-MIT-22C55E?style=for-the-badge)](./LICENSE)
 
 <br/>
@@ -46,7 +46,7 @@ _Assign with absolute clarity, track live execution in real time, and eliminate 
 ```
 ┌────────────────────────────────────────────────────────────────────────────────────────┐
 │  Quick Navigation:                                                                     │
-│  [Overview](#-overview)  •  [v2.8 Highlights](#-whats-new-in-v28)  •  [Architecture](#-architecture--data-flow)  │
+│  [Overview](#-overview)  •  [v3.0.0 Parity](#-whats-new-in-v300)  •  [Architecture](#-architecture--data-flow)  │
 │  [Features](#-core-capabilities)  •  [RBAC Portals](#-role-based-access-portals)  •  [Cloudflare & Supabase](#-cloudflare--supabase-reconfiguration-guide) │
 │  [Quick Start](#-quick-start)  •  [Security](#-enterprise-security--compliance)  •  [Rollback Procedure](./docs/DEPLOY-ROLLBACK.md)  │
 └────────────────────────────────────────────────────────────────────────────────────────┘
@@ -76,18 +76,23 @@ Traditional project management tools are bogged down by sluggish waterfall queri
 
 ---
 
-## 🆕 What's New in v2.8
+## 🆕 What's New in v3.0.0
 
 ```
 ┌──────────────────────────────────────────────────────────────────────────────────────────┐
-│                             🚀  VERSION 2.8 PRODUCTION RELEASE                           │
+│                        🚀  VERSION 3.0.0 — SLACK & ATLASSIAN PARITY                      │
 ├────────────────────────────────────────┬─────────────────────────────────────────────────┤
-│  🔄 Pure Manual Refresh Architecture   │  Background timers disabled; no form resets     │
-│  🔔 Redesigned High-Z Notification Hub │  z-[70] modal-safe panel, All/Unread tabs, audio│
-│  🚪 Showcase Logout Routing            │  Logout routes to public interactive sandbox (/)│
-│  ⏱️ Clean Human-Readable Time Diffs    │  Eliminated `NaNd ago` timestamp parsing bugs   │
-│  🔒 Resilient RBAC & Team UUID Mapping │  Safe soft-deletion columns & dept slug mapping │
-│  ✅ 84 Vitest Tests Passing            │  Expanded test suite passing with zero failures │
+│  📋 Work Management v2 (Phase 1)       │  Projects, Issue Keys, Epics, Sprints, Formulas │
+│  🔍 Global Search & TQL (Phase 2)      │  tsvector + GIN, AST TQL, Saved Filters, Cmd+K  │
+│  📊 Analytics & Flow KPIs (Phase 3)    │  Burndown, Velocity, CFD, Custom CSV Reports    │
+│  ⚡ Automation, API & Webhooks (P4)    │  Loop-guarded rules, OpenAPI, HMAC + SSRF Guard │
+│  💬 Team Chat & Guests (Phase 5)       │  Channels, DMs, Threads, Channel-Scoped Guests  │
+│  📚 Docs, Wiki & Whiteboards (Phase 6) │  Spaces, Version History, sanitize-html, SVG    │
+│  🎙️ Ephemeral Huddles & Clips (Phase 7)│  P2P WebRTC (Zero AI/Recording), 3-Layer R2 Del │
+│  🛡️ Enterprise Security (Phase 8)      │  TOTP MFA, IPv4 CIDRs, Custom Roles, Audit CSV  │
+│  🤖 AI Parity & pgvector (Phase 9)     │  Cited Q&A, NL-to-TQL, Ephemeral Exclusion      │
+│  🎫 Service Desk & i18n (Phase 10)     │  SLA Queues, Internal Notes RLS, EN/HI, Mobile  │
+│  ✅ 153 Vitest Tests Passing           │  22 unit/integration files + 11 RLS suites      │
 └────────────────────────────────────────┴─────────────────────────────────────────────────┘
 ```
 

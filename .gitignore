@@ -36,3 +36,7 @@ next-env.d.ts
 # supabase
 .temp
 supabase/.temp/
+
+# playwright
+/test-results/
+/playwright-report/
