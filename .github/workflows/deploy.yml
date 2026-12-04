@@ -52,7 +52,7 @@ jobs:
         run: |
           sudo apt-get update && sudo apt-get install -y postgresql-client
           echo "Applying single master database schema..."
-          PGPASSWORD=postgrespassword psql -h localhost -U postgres -d postgres -f "supabase/database.sql"
+          PGPASSWORD=postgrespassword psql -h localhost -U postgres -d postgres -v ON_ERROR_STOP=1 -f "supabase/database.sql"
           echo "Granting table privileges to Supabase roles on migrated tables..."
           PGPASSWORD=postgrespassword psql -h localhost -U postgres -d postgres -c "GRANT ALL ON ALL TABLES IN SCHEMA public TO authenticated, anon, service_role; GRANT ALL ON ALL SEQUENCES IN SCHEMA public TO authenticated, anon, service_role;"
         env:

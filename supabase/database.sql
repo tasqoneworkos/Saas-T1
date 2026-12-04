@@ -1365,6 +1365,14 @@ as $$
   );
 $$;
 
+create or replace function public.current_user_role()
+returns text
+language sql
+stable
+as $$
+  select public.current_role();
+$$;
+
 alter table public.organizations enable row level security;
 alter table public.profiles enable row level security;
 alter table public.teams enable row level security;
