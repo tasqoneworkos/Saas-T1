@@ -214,9 +214,11 @@ export function ServiceDeskWorkspace({ role }: { role: "admin" | "manager" | "em
       <div className="mx-auto max-w-4xl rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6 text-amber-200">
         <div className="flex items-center gap-3">
           <LifeBuoy className="h-6 w-6 text-amber-400" />
-          <h1 className="text-lg font-semibold">Service Desk Disabled</h1>
+          <h1 className="text-lg font-semibold">Help Desk is turned off</h1>
         </div>
-        <p className="mt-2 text-sm text-amber-100/80">{flagMsg}</p>
+        <p className="mt-2 text-sm text-amber-100/80">
+          Help Desk is not turned on for your company right now. Ask your admin to turn it on in settings.
+        </p>
       </div>
     );
   }

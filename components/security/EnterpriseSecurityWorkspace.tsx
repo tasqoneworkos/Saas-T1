@@ -206,9 +206,11 @@ export function EnterpriseSecurityWorkspace() {
       <div className="mx-auto max-w-4xl rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6 text-amber-200">
         <div className="flex items-center gap-3">
           <Shield className="h-6 w-6 text-amber-400" />
-          <h1 className="text-lg font-semibold">Enterprise Security Disabled</h1>
+          <h1 className="text-lg font-semibold">Security & Access is turned off</h1>
         </div>
-        <p className="mt-2 text-sm text-amber-100/80">{flagMsg}</p>
+        <p className="mt-2 text-sm text-amber-100/80">
+          Security & Access tools are not turned on for your company right now. Turn them on in company settings to manage security rules.
+        </p>
       </div>
     );
   }

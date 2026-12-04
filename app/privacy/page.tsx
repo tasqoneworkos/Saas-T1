@@ -23,12 +23,12 @@ export default function PrivacyPolicyPage() {
           <p className="mt-3 text-sm leading-relaxed text-slate-600 sm:text-base">
             Last Updated: August 31, 2026 • Applies to TASQ-ONE Work OS (
             <a
-              href="https://tasq-one.onrender.com"
+              href="https://saas-t1.tasqoneworkos.workers.dev"
               target="_blank"
               rel="noopener noreferrer"
               className="text-indigo-600 underline"
             >
-              tasq-one.onrender.com
+              saas-t1.tasqoneworkos.workers.dev
             </a>
             )
           </p>

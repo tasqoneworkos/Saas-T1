@@ -86,7 +86,7 @@ export default function DownloadPage() {
     const appUrl =
       typeof window !== "undefined"
         ? window.location.origin
-        : "https://tasq-one.onrender.com";
+        : "https://saas-t1.tasqoneworkos.workers.dev";
     const shortcutContent = `[InternetShortcut]
 URL=${appUrl}
 IconIndex=0
@@ -115,7 +115,7 @@ Prop3=19,11
     const appUrl =
       typeof window !== "undefined"
         ? window.location.origin
-        : "https://tasq-one.onrender.com";
+        : "https://saas-t1.tasqoneworkos.workers.dev";
     const batContent = `@echo off
 title Launching TASQ-ONE Work OS...
 echo Starting TASQ-ONE in standalone app mode...
@@ -360,7 +360,7 @@ exit
                       Open in Chrome or Microsoft Edge
                     </h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Visit this website (<code>tasq-one.onrender.com</code>) using Chrome or Edge on your Windows PC.
+                      Visit this website (<code>saas-t1.tasqoneworkos.workers.dev</code>) using Chrome or Edge on your Windows PC.
                     </p>
                   </div>
                 </div>
@@ -449,7 +449,7 @@ exit
                       Open Site in Chrome on your Phone
                     </h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Launch Google Chrome on your Android mobile device and navigate to <code>tasq-one.onrender.com</code>.
+                      Launch Google Chrome on your Android mobile device and navigate to <code>saas-t1.tasqoneworkos.workers.dev</code>.
                     </p>
                   </div>
                 </div>
@@ -621,7 +621,7 @@ exit
                   <div className="space-y-1">
                     <h4 className="text-xs font-bold text-slate-900">Open in Chrome or Safari</h4>
                     <p className="text-xs text-slate-600 leading-relaxed">
-                      Visit <code>tasq-one.onrender.com</code> using Safari (macOS Sonoma+) or Google Chrome.
+                      Visit <code>saas-t1.tasqoneworkos.workers.dev</code> using Safari (macOS Sonoma+) or Google Chrome.
                     </p>
                   </div>
                 </div>
@@ -686,7 +686,7 @@ exit
                       </>
                     )}
                   </button>
-                  <span className="text-xs text-slate-400 font-mono">tasq-one.onrender.com</span>
+                  <span className="text-xs text-slate-400 font-mono">saas-t1.tasqoneworkos.workers.dev</span>
                 </div>
               </div>
 

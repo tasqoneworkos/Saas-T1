@@ -54,7 +54,7 @@ echo.
 echo ======================================================================
 echo [*] Starting Next.js Development Server...
 echo [*] Local Dev URL: http://localhost:3000
-echo [*] Production URL: https://tasq-one.onrender.com
+echo [*] Production URL: https://saas-t1.tasqoneworkos.workers.dev
 echo ======================================================================
 echo.
 

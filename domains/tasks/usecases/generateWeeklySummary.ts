@@ -65,7 +65,7 @@ export async function generateWeeklySummaryUseCase(
       }
 
       let emailsSent = 0;
-      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://tasq-one.com";
+      const appUrl = process.env.NEXT_PUBLIC_APP_URL || "https://saas-t1.tasqoneworkos.workers.dev";
 
       for (const emailAddress of stats.adminEmails) {
         await sendEmail({

@@ -43,7 +43,7 @@ export async function dispatchEmailNotificationUseCase(
     };
   }
 
-  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://tasq-one.com";
+  const baseUrl = process.env.NEXT_PUBLIC_APP_URL || "https://saas-t1.tasqoneworkos.workers.dev";
   const actionUrl = taskId ? `${baseUrl}/employee/dashboard` : baseUrl;
 
   const html = buildNotificationEmailHtml({

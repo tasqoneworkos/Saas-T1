@@ -44,13 +44,20 @@ export function ReportsWorkspace({ role }: ReportsWorkspaceProps) {
         fetch("/api/v1/reports/custom"),
         fetch("/api/v1/reports/schedules"),
       ]);
+      const parseSafe = async (res: Response) => {
+        try {
+          return await res.json();
+        } catch {
+          return null;
+        }
+      };
       const [agJson, flJson, cuJson, scJson] = await Promise.all([
-        agRes.json(),
-        flRes.json(),
-        cuRes.json(),
-        scRes.json(),
+        parseSafe(agRes),
+        parseSafe(flRes),
+        parseSafe(cuRes),
+        parseSafe(scRes),
       ]);
-      if (agRes.status === 403 && String(agJson.error || "").includes("analytics_reports")) {
+      if (agRes.status === 403 && String(agJson?.error || "").includes("analytics_reports")) {
         setFlagDisabled(true);
         return;
       }
@@ -59,8 +66,11 @@ export function ReportsWorkspace({ role }: ReportsWorkspaceProps) {
       if (flJson?.success) setFlowData(flJson.data);
       if (cuJson?.success) setSavedReports(cuJson.data || []);
       if (scJson?.success) setSchedules(scJson.data || []);
+      if (!agRes.ok && !flRes.ok) {
+        setError("Could not load reports right now. Please try again.");
+      }
     } catch {
-      setError("Network error loading reports.");
+      setError("Could not load reports right now. Please try again.");
     } finally {
       setLoading(false);
     }
@@ -154,10 +164,10 @@ export function ReportsWorkspace({ role }: ReportsWorkspaceProps) {
             <ShieldAlert className="h-6 w-6 text-amber-600 shrink-0 mt-0.5" />
             <div>
               <h2 className="font-semibold text-slate-900 dark:text-white">
-                Reporting & Analytics (analytics_reports) is disabled for your organization
+                Team Reports are turned off right now
               </h2>
               <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
-                Enable `analytics_reports` per organization to unlock agile, flow, and scheduled reports.
+                Ask your admin to turn on Team Reports to see charts and progress summaries.
               </p>
             </div>
           </div>
@@ -168,7 +178,7 @@ export function ReportsWorkspace({ role }: ReportsWorkspaceProps) {
               className="bg-amber-600 hover:bg-amber-700 text-white shrink-0"
             >
               <Sparkles className="h-4 w-4 mr-1.5" />
-              {enablingFlag ? "Enabling..." : "Enable Analytics Reports"}
+              {enablingFlag ? "Turning On..." : "Turn On Team Reports"}
             </Button>
           )}
         </div>

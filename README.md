@@ -18,7 +18,7 @@ _Assign with absolute clarity, track live execution in real time, and eliminate 
 
 <br/>
 
-[![Version](https://img.shields.io/badge/⚡_VERSION-3.0.0_Slack_%26_Atlassian_Parity-6366F1?style=for-the-badge)](https://tasq-one.onrender.com)
+[![Version](https://img.shields.io/badge/⚡_VERSION-3.0.0_Slack_%26_Atlassian_Parity-6366F1?style=for-the-badge)](https://saas-t1.tasqoneworkos.workers.dev)
 [![Next.js](https://img.shields.io/badge/Next.js-15.5.25-000000?style=for-the-badge&logo=next.js&logoColor=white)](https://nextjs.org/)
 [![TypeScript](https://img.shields.io/badge/TypeScript-5.6-3178C6?style=for-the-badge&logo=typescript&logoColor=white)](https://www.typescriptlang.org/)
 [![Supabase](https://img.shields.io/badge/Supabase-Postgres_RLS-3ECF8E?style=for-the-badge&logo=supabase&logoColor=white)](https://supabase.com/)
@@ -30,10 +30,10 @@ _Assign with absolute clarity, track live execution in real time, and eliminate 
 
 <br/>
 
-[![Live Production Demo](https://img.shields.io/badge/🌐_LIVE_DEMO-tasq--one.onrender.com-4F46E5?style=for-the-badge&logo=render&logoColor=white)](https://tasq-one.onrender.com)
-[![Explore Features](https://img.shields.io/badge/⚡_Features-/features-8B5CF6?style=for-the-badge)](https://tasq-one.onrender.com/features)
-[![SaaS Pricing](https://img.shields.io/badge/💳_Pricing-/pricing-EC4899?style=for-the-badge)](https://tasq-one.onrender.com/pricing)
-[![Security Policy](https://img.shields.io/badge/🛡️_Security-/security-10B981?style=for-the-badge)](https://tasq-one.onrender.com/security)
+[![Live Production Demo](https://img.shields.io/badge/🌐_LIVE_DEMO-saas--t1.tasqoneworkos.workers.dev-F38020?style=for-the-badge&logo=cloudflare&logoColor=white)](https://saas-t1.tasqoneworkos.workers.dev)
+[![Explore Features](https://img.shields.io/badge/⚡_Features-/features-8B5CF6?style=for-the-badge)](https://saas-t1.tasqoneworkos.workers.dev/features)
+[![SaaS Pricing](https://img.shields.io/badge/💳_Pricing-/pricing-EC4899?style=for-the-badge)](https://saas-t1.tasqoneworkos.workers.dev/pricing)
+[![Security Policy](https://img.shields.io/badge/🛡️_Security-/security-10B981?style=for-the-badge)](https://saas-t1.tasqoneworkos.workers.dev/security)
 
 <br/>
 
@@ -244,7 +244,7 @@ When deploying TASQ-ONE to production (Render, Vercel, or VPS), follow these exa
 
 1. **Cloudflare Turnstile (Anti-Bot CAPTCHA):**
    - Go to **Turnstile** → **Add Widget**.
-   - Set **Domain** to your production URL (e.g., `tasq-one.onrender.com` or custom domain) and include `localhost` for local dev.
+   - Set **Domain** to your production URL (e.g., `saas-t1.tasqoneworkos.workers.dev` or custom domain) and include `localhost` for local dev.
    - Choose **Managed** mode.
    - Copy the keys into your hosting environment:
      ```env
@@ -258,7 +258,7 @@ When deploying TASQ-ONE to production (Render, Vercel, or VPS), follow these exa
      [
        {
          "AllowedOrigins": [
-           "https://tasq-one.onrender.com",
+           "https://saas-t1.tasqoneworkos.workers.dev",
            "http://localhost:3000"
          ],
          "AllowedMethods": ["GET", "PUT", "POST", "DELETE", "HEAD"],
@@ -278,12 +278,12 @@ When deploying TASQ-ONE to production (Render, Vercel, or VPS), follow these exa
    - Run the consolidated [`supabase/database.sql`](./supabase/database.sql) script to create all tables, indexes, triggers, and RLS policies.
 2. **Authentication URLs:**
    - Go to **Authentication** → **URL Configuration**.
-   - Set **Site URL** to `https://tasq-one.onrender.com`.
+   - Set **Site URL** to `https://saas-t1.tasqoneworkos.workers.dev`.
    - Add the following to **Redirect URLs (Allow list)**:
      ```
-     https://tasq-one.onrender.com/auth/callback
-     https://tasq-one.onrender.com/accept-invite
-     https://tasq-one.onrender.com/**
+     https://saas-t1.tasqoneworkos.workers.dev/auth/callback
+     https://saas-t1.tasqoneworkos.workers.dev/accept-invite
+     https://saas-t1.tasqoneworkos.workers.dev/**
      http://localhost:3000/auth/callback
      http://localhost:3000/accept-invite
      ```
@@ -299,7 +299,7 @@ When deploying TASQ-ONE to production (Render, Vercel, or VPS), follow these exa
 
 | Variable                         | Required | Description                                               | Example / Fallback                               |
 | :------------------------------- | :------: | :-------------------------------------------------------- | :----------------------------------------------- |
-| `NEXT_PUBLIC_APP_URL`            | **Yes**  | Fully qualified public application URL                    | `https://tasq-one.onrender.com`                  |
+| `NEXT_PUBLIC_APP_URL`            | **Yes**  | Fully qualified public application URL                    | `https://saas-t1.tasqoneworkos.workers.dev`                  |
 | `NEXT_PUBLIC_SUPABASE_URL`       | **Yes**  | Supabase Project REST / Auth API URL                      | `https://xyzcompany.supabase.co`                 |
 | `NEXT_PUBLIC_SUPABASE_ANON_KEY`  | **Yes**  | Supabase Anonymous Client Public Key                      | `eyJhbGciOi...`                                  |
 | `SUPABASE_SERVICE_ROLE_KEY`      | **Yes**  | Supabase Admin Secret Key (Server-Only)                   | `eyJhbGciOi...`                                  |

@@ -411,12 +411,13 @@ export function DocsWorkspace({ role }: { role: "admin" | "manager" | "employee"
       <div className="mx-auto max-w-4xl rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6 text-amber-200">
         <div className="flex items-center gap-3">
           <BookOpen className="h-6 w-6 text-amber-400" />
-          <h1 className="text-lg font-semibold">Docs & Wiki Module Disabled</h1>
+          <h1 className="text-lg font-semibold">Notes & Docs is turned off</h1>
         </div>
-        <p className="mt-2 text-sm text-amber-100/80">{flagDisabledMsg}</p>
+        <p className="mt-2 text-sm text-amber-100/80">
+          Notes & Docs is not turned on for your company right now.
+        </p>
         <p className="mt-1 text-xs text-amber-200/70">
-          Enable <code className="rounded bg-black/30 px-1.5 py-0.5">docs_wiki</code> (and optionally{" "}
-          <code className="rounded bg-black/30 px-1.5 py-0.5">whiteboard_canvas</code>) in organization feature flags to activate Confluence-style spaces and pages.
+          Ask your admin to turn on Notes & Docs in company settings so your team can write and share pages.
         </p>
       </div>
     );

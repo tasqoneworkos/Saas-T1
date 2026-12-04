@@ -185,10 +185,10 @@ export function SearchWorkspace({ role }: SearchWorkspaceProps) {
             <ShieldAlert className="h-6 w-6 text-amber-600 shrink-0 mt-0.5" />
             <div>
               <h2 className="font-semibold text-slate-900 dark:text-white">
-                Global Search & TQL (advanced_search) is disabled for your organization
+                Find Anything is turned off right now
               </h2>
               <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
-                Per-organization rollout guard keeps Phase 2 search disabled by default until enabled by an Admin.
+                Ask your admin to turn on search so you can quickly find tasks, chats, and files.
               </p>
             </div>
           </div>
@@ -199,7 +199,7 @@ export function SearchWorkspace({ role }: SearchWorkspaceProps) {
               className="bg-amber-600 hover:bg-amber-700 text-white shrink-0"
             >
               <Sparkles className="h-4 w-4 mr-1.5" />
-              {enablingFlag ? "Enabling..." : "Enable Advanced Search"}
+              {enablingFlag ? "Turning On..." : "Turn On Search"}
             </Button>
           )}
         </div>

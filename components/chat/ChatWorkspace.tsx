@@ -131,10 +131,10 @@ export function ChatWorkspace({ role }: ChatWorkspaceProps) {
 
       {flagDisabled && (
         <div className="rounded-2xl border border-amber-200 bg-amber-50 dark:bg-amber-950/30 p-5 flex items-center justify-between gap-4 text-xs">
-          <span>Team Chat (`team_chat`) is disabled for your organization.</span>
+          <span>Team Chat is turned off for your company right now.</span>
           {role === "admin" && (
             <Button size="sm" onClick={enableChatFlag}>
-              <Sparkles className="h-3.5 w-3.5 mr-1" /> Enable Team Chat
+              <Sparkles className="h-3.5 w-3.5 mr-1" /> Turn On Team Chat
             </Button>
           )}
         </div>
