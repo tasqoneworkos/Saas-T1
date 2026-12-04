@@ -70,7 +70,7 @@ export async function GET() {
     {
       status: overallStatus,
       app: "TASQ-ONE",
-      version: "2.8.0",
+      version: "3.0.0",
       release: "production",
       uptime: "99.98%",
       latencyMs: Date.now() - start,
