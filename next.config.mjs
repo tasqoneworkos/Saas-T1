@@ -5,7 +5,6 @@ const nextConfig = {
   reactStrictMode: true,
   poweredByHeader: false,
   compress: true,
-  output: "standalone",
   experimental: {
     optimizePackageImports: ["lucide-react", "date-fns"],
     allowedDevOrigins: [
@@ -18,6 +17,7 @@ const nextConfig = {
     ],
   },
   images: {
+    unoptimized: true,
     remotePatterns: [
       { protocol: "https", hostname: "*.supabase.co" },
       { protocol: "https", hostname: "*.r2.cloudflarestorage.com" },
@@ -35,7 +35,7 @@ const nextConfig = {
       );
     }
 
-    const corsOrigin = appUrl || "https://tasq-one.onrender.com";
+    const corsOrigin = appUrl || "https://saas-t1.tasqoneworkos.workers.dev";
 
     const cspHeader = `
       default-src 'self';

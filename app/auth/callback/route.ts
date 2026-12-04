@@ -10,7 +10,7 @@ export async function GET(request: Request) {
     request.headers.get("x-forwarded-host") || request.headers.get("host");
   const forwardedProto = request.headers.get("x-forwarded-proto") || "https";
   const defaultAppUrl =
-    process.env.NEXT_PUBLIC_APP_URL || "https://tasq-one.onrender.com";
+    process.env.NEXT_PUBLIC_APP_URL || "https://saas-t1.tasqoneworkos.workers.dev";
 
   let safeOrigin = defaultAppUrl;
   if (

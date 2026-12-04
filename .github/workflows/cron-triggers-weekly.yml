@@ -10,5 +10,5 @@ jobs:
     steps:
       - name: Weekly Summary
         run: |
-          curl -X POST https://tasq-one.onrender.com/api/v1/ai/weekly-summary -H "Authorization: Bearer $CRON_SECRET"
+          curl -X POST https://saas-t1.tasqoneworkos.workers.dev/api/v1/ai/weekly-summary -H "Authorization: Bearer $CRON_SECRET"
 

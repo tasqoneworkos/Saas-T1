@@ -64,26 +64,19 @@ jobs:
           CI: "true"
           DATABASE_URL: postgres://postgres:postgrespassword@localhost:5432/postgres
           CRON_SECRET: ci_test_cron_secret_32_chars_long
-          NEXT_PUBLIC_APP_URL: https://tasq-one.onrender.com
+          NEXT_PUBLIC_APP_URL: https://saas-t1.tasqoneworkos.workers.dev
 
-      - name: Run Next.js Production Build
-        run: npm run build
+      - name: Run OpenNext Cloudflare Workers Build
+        run: npx opennextjs-cloudflare build
         env:
-          NEXT_PUBLIC_APP_URL: https://tasq-one.onrender.com
+          NEXT_PUBLIC_APP_URL: https://saas-t1.tasqoneworkos.workers.dev
           NEXT_PUBLIC_SUPABASE_URL: ${{ secrets.NEXT_PUBLIC_SUPABASE_URL || 'https://demo.supabase.co' }}
           NEXT_PUBLIC_SUPABASE_ANON_KEY: ${{ secrets.NEXT_PUBLIC_SUPABASE_ANON_KEY || 'demo-anon-key' }}
           SUPABASE_SERVICE_ROLE_KEY: ${{ secrets.SUPABASE_SERVICE_ROLE_KEY || 'demo-service-key' }}
 
-      - name: Verify Docker Container Build
-        run: docker build -t tasq-one:latest .
-
-      - name: Trigger Render Deploy Hook (Optional)
-        continue-on-error: true
-        run: |
-          RENDER_URL="${{ secrets.RENDER_DEPLOY_HOOK_URL }}"
-          if [ -n "$RENDER_URL" ]; then
-            echo "Triggering Render deployment..."
-            curl -f -X POST "$RENDER_URL" || true
-          else
-            echo "Render auto-deploys via Git push to origin/main."
-          fi
+      - name: Deploy to Cloudflare Workers (Optional via GitHub Secret)
+        if: ${{ secrets.CLOUDFLARE_API_TOKEN != '' }}
+        run: npx wrangler deploy
+        env:
+          CLOUDFLARE_API_TOKEN: ${{ secrets.CLOUDFLARE_API_TOKEN }}
+          CLOUDFLARE_ACCOUNT_ID: ${{ secrets.CLOUDFLARE_ACCOUNT_ID }}

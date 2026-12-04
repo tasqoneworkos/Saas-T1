@@ -132,7 +132,7 @@ export class AuthController {
     const baseUrl =
       appUrl ||
       process.env.NEXT_PUBLIC_APP_URL ||
-      "https://tasq-one.onrender.com";
+      "https://saas-t1.tasqoneworkos.workers.dev";
     const redirectTo = `${baseUrl}/auth/callback`;
     return await loginWithMagicLinkUseCase(validated.data.email, redirectTo);
   }

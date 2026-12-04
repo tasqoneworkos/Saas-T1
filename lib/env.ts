@@ -6,7 +6,7 @@ const clientEnvSchema = z.object({
     .string()
     .url("NEXT_PUBLIC_APP_URL must be a valid URL")
     .optional()
-    .default("https://tasq-one.onrender.com"),
+    .default("https://saas-t1.tasqoneworkos.workers.dev"),
   NEXT_PUBLIC_ENABLE_BILLING: z.string().optional().default("false"),
   NEXT_PUBLIC_SUPABASE_URL: z
     .string()

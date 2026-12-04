@@ -94,6 +94,24 @@ export function validateWebhookUrlStructure(rawUrl: string): URL {
   return parsed;
 }
 
+async function resolveViaCloudflareDoh(host: string): Promise<Array<{ address: string }>> {
+  const results: Array<{ address: string }> = [];
+  for (const type of ["A", "AAAA"]) {
+    const res = await fetch(
+      `https://cloudflare-dns.com/dns-query?name=${encodeURIComponent(host)}&type=${type}`,
+      { headers: { Accept: "application/dns-json" } }
+    );
+    if (!res.ok) continue;
+    const json = (await res.json()) as { Answer?: Array<{ data?: string; type?: number }> };
+    for (const ans of json.Answer ?? []) {
+      if (ans.data && net.isIP(ans.data)) {
+        results.push({ address: ans.data });
+      }
+    }
+  }
+  return results;
+}
+
 export async function assertSafeOutboundWebhookUrl(rawUrl: string): Promise<URL> {
   const parsed = validateWebhookUrlStructure(rawUrl);
   const host = parsed.hostname;
@@ -107,8 +125,16 @@ export async function assertSafeOutboundWebhookUrl(rawUrl: string): Promise<URL>
   let records: Array<{ address: string }>;
   try {
     records = await dns.lookup(host, { all: true });
-  } catch {
-    throw new ValidationError(`Could not resolve webhook hostname '${host}'.`);
+  } catch (err: any) {
+    // Cloudflare Workers nodejs_compat may not implement dns.lookup in all isolate modes;
+    // fall back to DNS-over-HTTPS while still failing closed on resolution errors.
+    try {
+      records = await resolveViaCloudflareDoh(host);
+    } catch {
+      throw new ValidationError(
+        `Could not resolve webhook hostname '${host}' (${err?.code || "DNS_ERROR"}).`
+      );
+    }
   }
 
   if (!records || records.length === 0) {

@@ -141,7 +141,7 @@ exception
   when others then null;
 end;
 $$;
-
+  
 -- 2.3 Teams
 create table if not exists public.teams (
   id uuid primary key default gen_random_uuid(),
