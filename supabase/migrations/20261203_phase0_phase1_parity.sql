@@ -376,7 +376,12 @@ exception
 end $$;
 
 grant anon, authenticated, service_role to admin, manager, employee, guest;
-grant admin, manager, employee, guest to authenticator;
+do $$
+begin
+  if exists (select from pg_roles where rolname = 'authenticator') then
+    grant admin, manager, employee, guest to authenticator;
+  end if;
+end $$;
 grant all on all tables in schema public to admin, manager, employee, guest;
 grant all on all sequences in schema public to admin, manager, employee, guest;
 grant all on all routines in schema public to admin, manager, employee, guest;
