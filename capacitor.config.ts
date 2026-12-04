@@ -7,7 +7,7 @@ const capacitorConfig = {
   appName: "TASQ-ONE",
   webDir: "public",
   server: {
-    url: process.env.NEXT_PUBLIC_APP_URL || "https://app.tasqone.com",
+    url: process.env.NEXT_PUBLIC_APP_URL || "https://saas-t1.tasqoneworkos.workers.dev",
     cleartext: false,
   },
   plugins: {
