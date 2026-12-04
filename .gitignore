@@ -40,3 +40,8 @@ supabase/.temp/
 # playwright
 /test-results/
 /playwright-report/
+
+# cloudflare open-next
+/.open-next/
+/.wrangler/
+.dev.vars
