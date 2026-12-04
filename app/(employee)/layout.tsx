@@ -3,12 +3,13 @@
 import React, { useState, useEffect, useMemo } from "react";
 import Link from "next/link";
 import { usePathname } from "next/navigation";
-import { CheckSquare, FolderKanban, MessageSquare, FileText, Video, Search, BarChart3, User, LogOut, Sparkles, LifeBuoy } from "lucide-react";
+import { CheckSquare, LogOut, Sparkles, User } from "lucide-react";
 import {
   DashboardSidebar,
   type NavGroup,
   type UserProfileInfo,
 } from "@/components/navigation/DashboardSidebar";
+import { buildSidebarNavGroups } from "@/components/navigation/roleNavMapper";
 import { DashboardHeader } from "@/components/navigation/DashboardHeader";
 import { createClient } from "@/infrastructure/supabase/supabaseClient";
 import { logoutAction } from "@/app/(auth)/actions";
@@ -138,70 +139,8 @@ export default function EmployeeLayout({
   }, []);
 
   const navGroups: NavGroup[] = useMemo(
-    () => [
-      {
-        title: "Work Hub",
-        items: [
-          {
-            name: "My Tasks",
-            href: "/employee/dashboard",
-            icon: CheckSquare,
-            exact: true,
-          },
-          {
-            name: "Projects",
-            href: "/employee/projects",
-            icon: FolderKanban,
-          },
-          {
-            name: "Team Chat",
-            href: "/employee/chat",
-            icon: MessageSquare,
-          },
-          {
-            name: "Docs & Wiki",
-            href: "/employee/docs",
-            icon: FileText,
-          },
-          {
-            name: "Huddles & Clips",
-            href: "/employee/media",
-            icon: Video,
-          },
-          {
-            name: "Search & TQL",
-            href: "/employee/search",
-            icon: Search,
-          },
-          {
-            name: "AI Copilot",
-            href: "/employee/ai",
-            icon: Sparkles,
-          },
-          {
-            name: "Service Desk",
-            href: "/employee/service-desk",
-            icon: LifeBuoy,
-          },
-          {
-            name: "Reports & KPIs",
-            href: "/employee/reports",
-            icon: BarChart3,
-          },
-        ],
-      },
-      {
-        title: "Account",
-        items: [
-          {
-            name: "My Profile",
-            href: "/employee/profile",
-            icon: User,
-          },
-        ],
-      },
-    ],
-    []
+    () => buildSidebarNavGroups("employee", employeeInfo?.position),
+    [employeeInfo?.position]
   );
 
   const breadcrumbs = useMemo(() => {

@@ -3,27 +3,11 @@
 import React, { useEffect, useState, useMemo } from "react";
 import { usePathname } from "next/navigation";
 import {
-  LayoutDashboard,
-  FolderKanban,
-  Search,
-  MessageSquare,
-  Zap,
-  Users,
-  Activity,
-  Settings,
-  BarChart3,
-  FileText,
-  Video,
-  Shield,
-  Sparkles,
-  LifeBuoy,
-  User,
-} from "lucide-react";
-import {
   DashboardSidebar,
   type NavGroup,
   type UserProfileInfo,
 } from "@/components/navigation/DashboardSidebar";
+import { buildSidebarNavGroups } from "@/components/navigation/roleNavMapper";
 import { DashboardHeader } from "@/components/navigation/DashboardHeader";
 
 export default function AdminLayout({
@@ -144,124 +128,10 @@ export default function AdminLayout({
     };
   }, []);
 
-  // Categorized Navigation
+  // Role-based simple-English navigation
   const navGroups: NavGroup[] = useMemo(
-    () => [
-      {
-        title: "Workspace",
-        items: [
-          {
-            name: "Dashboard",
-            href: "/admin/dashboard",
-            icon: LayoutDashboard,
-            badge: null,
-          },
-          {
-            name: "Projects",
-            href: "/admin/projects",
-            icon: FolderKanban,
-            badge: null,
-          },
-          {
-            name: "Team Chat",
-            href: "/admin/chat",
-            icon: MessageSquare,
-            badge: null,
-          },
-          {
-            name: "Docs & Wiki",
-            href: "/admin/docs",
-            icon: FileText,
-            badge: null,
-          },
-          {
-            name: "Huddles & Clips",
-            href: "/admin/media",
-            icon: Video,
-            badge: null,
-          },
-          {
-            name: "Enterprise Security",
-            href: "/admin/security",
-            icon: Shield,
-            badge: null,
-          },
-          {
-            name: "Search & TQL",
-            href: "/admin/search",
-            icon: Search,
-            badge: null,
-          },
-          {
-            name: "AI Copilot",
-            href: "/admin/ai",
-            icon: Sparkles,
-            badge: null,
-          },
-          {
-            name: "Service Desk",
-            href: "/admin/service-desk",
-            icon: LifeBuoy,
-            badge: null,
-          },
-          {
-            name: "Reports & KPIs",
-            href: "/admin/reports",
-            icon: BarChart3,
-            badge: null,
-          },
-          {
-            name: "Automation & API",
-            href: "/admin/automation",
-            icon: Zap,
-            badge: null,
-          },
-        ],
-      },
-      {
-        title: "Management",
-        items: [
-          {
-            name: "Team & Access",
-            href: "/admin/team",
-            icon: Users,
-            badge: null,
-          },
-          {
-            name: "Activity Log",
-            href: "/admin/activity",
-            icon: Activity,
-            badge: null,
-          },
-        ],
-      },
-      {
-        title: "System",
-        items: [
-          {
-            name: "Analytics",
-            href: "/admin/analytics-debug",
-            icon: BarChart3,
-            badge: "Beta",
-            badgeColor:
-              "bg-indigo-100 text-indigo-700 dark:bg-indigo-950/50 dark:text-indigo-300",
-          },
-          {
-            name: "Settings & Profile",
-            href: "/admin/settings",
-            icon: Settings,
-            badge: null,
-          },
-          {
-            name: "My Profile",
-            href: "/admin/profile",
-            icon: User,
-            badge: null,
-          },
-        ],
-      },
-    ],
-    []
+    () => buildSidebarNavGroups("admin", profile?.position),
+    [profile?.position]
   );
 
   // Dynamic Breadcrumb computation

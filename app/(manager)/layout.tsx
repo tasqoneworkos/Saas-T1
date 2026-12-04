@@ -2,12 +2,12 @@
 
 import React, { useState, useEffect, useMemo } from "react";
 import { usePathname } from "next/navigation";
-import { LayoutDashboard, FolderKanban, MessageSquare, FileText, Video, Search, Sparkles, LifeBuoy, BarChart3, Zap, Users, User } from "lucide-react";
 import {
   DashboardSidebar,
   type NavGroup,
   type UserProfileInfo,
 } from "@/components/navigation/DashboardSidebar";
+import { buildSidebarNavGroups } from "@/components/navigation/roleNavMapper";
 import { DashboardHeader } from "@/components/navigation/DashboardHeader";
 
 export default function ManagerLayout({
@@ -118,84 +118,8 @@ export default function ManagerLayout({
   }, []);
 
   const navGroups: NavGroup[] = useMemo(
-    () => [
-      {
-        title: "Sprint Hub",
-        items: [
-          {
-            name: "Team Kanban Board",
-            href: "/manager/dashboard",
-            icon: LayoutDashboard,
-          },
-          {
-            name: "Projects",
-            href: "/manager/projects",
-            icon: FolderKanban,
-          },
-          {
-            name: "Team Chat",
-            href: "/manager/chat",
-            icon: MessageSquare,
-          },
-          {
-            name: "Docs & Wiki",
-            href: "/manager/docs",
-            icon: FileText,
-          },
-          {
-            name: "Huddles & Clips",
-            href: "/manager/media",
-            icon: Video,
-          },
-          {
-            name: "Search & TQL",
-            href: "/manager/search",
-            icon: Search,
-          },
-          {
-            name: "AI Copilot",
-            href: "/manager/ai",
-            icon: Sparkles,
-          },
-          {
-            name: "Service Desk",
-            href: "/manager/service-desk",
-            icon: LifeBuoy,
-          },
-          {
-            name: "Reports & KPIs",
-            href: "/manager/reports",
-            icon: BarChart3,
-          },
-          {
-            name: "Automation",
-            href: "/manager/automation",
-            icon: Zap,
-          },
-        ],
-      },
-      {
-        title: "Squad",
-        items: [
-          {
-            name: "My Team",
-            href: "/manager/team",
-            icon: Users,
-          },
-        ],
-      },
-      {
-        title: "Account",
-        items: [
-          {
-            name: "My Profile",
-            href: "/manager/profile",
-            icon: User,
-          },
-        ],
-      },
-    ],
-    []
+    () => buildSidebarNavGroups("manager", managerInfo?.position),
+    [managerInfo?.position]
   );
 
   const breadcrumbs = useMemo(() => {
