@@ -2,7 +2,7 @@
 
 **Effective Date:** [Insert launch date]
 **Last Updated:** August 31, 2026
-**Applies to:** TASQ-ONE Work OS, available at [https://tasq-one.onrender.com](https://tasq-one.onrender.com) and any successor domain (the "Service")
+**Applies to:** TASQ-ONE Work OS, available at [https://saas-t1.tasqoneworkos.workers.dev](https://saas-t1.tasqoneworkos.workers.dev) and any successor domain (the "Service")
 
 > ⚠️ **Legal note:** This is a draft prepared for TASQ-ONE based on its actual architecture and data flows. It is not a substitute for review by a qualified lawyer licensed in India before publication, particularly the DPDP Act 2023 sections and any clauses affecting user rights.
 

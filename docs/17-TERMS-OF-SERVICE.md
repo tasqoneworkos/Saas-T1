@@ -2,7 +2,7 @@
 
 **Effective Date:** [Insert launch date]
 **Last Updated:** August 31, 2026
-**Applies to:** TASQ-ONE Work OS at [https://tasq-one.onrender.com](https://tasq-one.onrender.com) (the "Service")
+**Applies to:** TASQ-ONE Work OS at [https://saas-t1.tasqoneworkos.workers.dev](https://saas-t1.tasqoneworkos.workers.dev) (the "Service")
 
 > ⚠️ **Legal note:** Draft prepared from TASQ-ONE's actual product behavior. Have an Indian-licensed lawyer review before publishing, especially Sections 8 (Liability) and 12 (Governing Law).
 

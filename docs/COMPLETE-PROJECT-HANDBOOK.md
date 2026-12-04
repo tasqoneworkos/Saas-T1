@@ -2,7 +2,7 @@
 
 > **Product Name:** TASQ-ONE Work OS (Intelligent Task Operating System)  
 > **Creator & Lead Architect:** [Tushar Singh](https://codewithmrsingh.me/) (`https://codewithmrsingh.me/`)  
-> **Live Production Platform:** [https://tasq-one.onrender.com](https://tasq-one.onrender.com)  
+> **Live Production Platform:** [https://saas-t1.tasqoneworkos.workers.dev](https://saas-t1.tasqoneworkos.workers.dev)  
 > **Repository:** [https://github.com/Tusharsinghoffical/Saas-T1](https://github.com/Tusharsinghoffical/Saas-T1)  
 > **Official Support:** [tasqoneworkos@gmail.com](mailto:tasqoneworkos@gmail.com)  
 > **Headquarters:** Delhi / Pune, India  
@@ -140,7 +140,7 @@ graph TD
 
 ### Flow A: Company Registration & Onboarding
 
-1. Founder `https://tasq-one.onrender.com/signup` par jaata hai.
+1. Founder `https://saas-t1.tasqoneworkos.workers.dev/signup` par jaata hai.
 2. Company Name, Admin Full Name, Email, Password enter karta hai.
 3. System database me:
    - `organizations` table me naya tenant create karta hai.

@@ -2,7 +2,7 @@
 
 > **Project Name:** TASQ-ONE (Intelligent Multi-Tenant Task Operating System)  
 > **Repository:** [https://github.com/Tusharsinghoffical/Saas-T1](https://github.com/Tusharsinghoffical/Saas-T1)  
-> **Production URL:** `https://tasq-one.onrender.com`  
+> **Production URL:** `https://saas-t1.tasqoneworkos.workers.dev`  
 > **Database:** Supabase Cloud (PostgreSQL 15 with Row-Level Security)  
 > **Lead Architect & Security Engineer:** Antigravity AI  
 > **Official Support:** [tasqoneworkos@gmail.com](mailto:tasqoneworkos@gmail.com)  
@@ -119,14 +119,14 @@ The pre-production security audit ([`docs/FINAL-SECURITY-SIGNOFF.md`](file:///c:
 
 | Resource                    | Target URL / Description                                                                       |
 | :-------------------------- | :--------------------------------------------------------------------------------------------- |
-| **System Status & Telemetry**| [https://tasq-one.onrender.com/health](https://tasq-one.onrender.com/health)                   |
-| **Live Health Check API**   | [https://tasq-one.onrender.com/api/v1/health](https://tasq-one.onrender.com/api/v1/health)     |
-| **Production Landing Page** | [https://tasq-one.onrender.com](https://tasq-one.onrender.com)                                 |
-| **Tailored Solutions**      | [https://tasq-one.onrender.com/solutions](https://tasq-one.onrender.com/solutions)             |
-| **Pricing & Plans**         | [https://tasq-one.onrender.com/pricing](https://tasq-one.onrender.com/pricing)                 |
-| **Features & Simulator**    | [https://tasq-one.onrender.com/features](https://tasq-one.onrender.com/features)               |
-| **Company Registration**    | [https://tasq-one.onrender.com/signup](https://tasq-one.onrender.com/signup)                   |
-| **Unified Workspace Login** | [https://tasq-one.onrender.com/login](https://tasq-one.onrender.com/login)                     |
+| **System Status & Telemetry**| [https://saas-t1.tasqoneworkos.workers.dev/health](https://saas-t1.tasqoneworkos.workers.dev/health)                   |
+| **Live Health Check API**   | [https://saas-t1.tasqoneworkos.workers.dev/api/v1/health](https://saas-t1.tasqoneworkos.workers.dev/api/v1/health)     |
+| **Production Landing Page** | [https://saas-t1.tasqoneworkos.workers.dev](https://saas-t1.tasqoneworkos.workers.dev)                                 |
+| **Tailored Solutions**      | [https://saas-t1.tasqoneworkos.workers.dev/solutions](https://saas-t1.tasqoneworkos.workers.dev/solutions)             |
+| **Pricing & Plans**         | [https://saas-t1.tasqoneworkos.workers.dev/pricing](https://saas-t1.tasqoneworkos.workers.dev/pricing)                 |
+| **Features & Simulator**    | [https://saas-t1.tasqoneworkos.workers.dev/features](https://saas-t1.tasqoneworkos.workers.dev/features)               |
+| **Company Registration**    | [https://saas-t1.tasqoneworkos.workers.dev/signup](https://saas-t1.tasqoneworkos.workers.dev/signup)                   |
+| **Unified Workspace Login** | [https://saas-t1.tasqoneworkos.workers.dev/login](https://saas-t1.tasqoneworkos.workers.dev/login)                     |
 | **GitHub Repository**       | [https://github.com/Tusharsinghoffical/Saas-T1](https://github.com/Tusharsinghoffical/Saas-T1) |
 
 ---

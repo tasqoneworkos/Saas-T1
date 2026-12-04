@@ -2,7 +2,7 @@
 
 > **Platform:** TASQ-ONE Work OS (Enterprise Multi-Tenant Task Operating System)  
 > **Repository:** [https://github.com/Tusharsinghoffical/Saas-T1](https://github.com/Tusharsinghoffical/Saas-T1)  
-> **Live Production URL:** `https://tasq-one.onrender.com`  
+> **Live Production URL:** `https://saas-t1.tasqoneworkos.workers.dev`  
 > **Database:** Supabase Cloud (`aifmumudpbnovfyslwuj.supabase.co`) — PostgreSQL 15 with RLS  
 > **Official Support:** [tasqoneworkos@gmail.com](mailto:tasqoneworkos@gmail.com)  
 > **Last Updated:** September 2026  
@@ -34,7 +34,7 @@ Overall Platform Readiness: [█████████████████
 | ID       | Module / Feature                      | Category     |     Status      |    Priority     | Description                                                                                      |
 | :------- | :------------------------------------ | :----------- | :-------------: | :-------------: | :----------------------------------------------------------------------------------------------- |
 | **D-01** | **Clean Dedicated Page Routes**       | Frontend     |   ✅ Complete   |      Done       | Created `/solutions`, `/pricing`, `/features` with clean URLs (zero `#hash` clutter).            |
-| **D-02** | **Render Cloud Deployment**           | DevOps       |   ✅ Complete   |      Done       | Live at `https://tasq-one.onrender.com` (Docker runtime on Render with Cloudflare proxy).        |
+| **D-02** | **Render Cloud Deployment**           | DevOps       |   ✅ Complete   |      Done       | Live at `https://saas-t1.tasqoneworkos.workers.dev` (Docker runtime on Render with Cloudflare proxy).        |
 | **D-03** | **Live Production Smoke Testing**     | QA           |   ✅ Complete   |      Done       | Verified `/api/v1/health` (200 OK), Admin registration, and team dashboards.                     |
 | **D-04** | **Landing Page & Header**             | Frontend     |   ✅ Complete   |      Done       | Fully localized in Indian Rupees (₹ INR), responsive, dark/light mode.                           |
 | **D-05** | **Live Workspace Simulator**          | Frontend     |   ✅ Complete   |      Done       | Kanban Drag & Drop, AI Decomposer, Due Today checklist, Slack digest simulator.                  |
@@ -68,13 +68,13 @@ Test Coverage: 75 Passed, 2 Skipped, 0 Failed (Vitest)
 
 ### Live Smoke Verification Endpoints:
 
-- 🏥 **Health Check API:** [https://tasq-one.onrender.com/api/v1/health](https://tasq-one.onrender.com/api/v1/health) (Dynamic JSON payload with services breakdown)
-- 📊 **System Telemetry & Status Page:** [https://tasq-one.onrender.com/health](https://tasq-one.onrender.com/health) (Interactive diagnostic UI & 60-day reliability strip)
-- 🏢 **Company Registration (Admin):** [https://tasq-one.onrender.com/signup](https://tasq-one.onrender.com/signup)
-- 🔐 **Staff & Team Login:** [https://tasq-one.onrender.com/login](https://tasq-one.onrender.com/login)
-- 💼 **Tailored Solutions:** [https://tasq-one.onrender.com/solutions](https://tasq-one.onrender.com/solutions)
-- 💳 **Pricing & Plans:** [https://tasq-one.onrender.com/pricing](https://tasq-one.onrender.com/pricing)
-- ⚡ **Features & Simulator:** [https://tasq-one.onrender.com/features](https://tasq-one.onrender.com/features)
+- 🏥 **Health Check API:** [https://saas-t1.tasqoneworkos.workers.dev/api/v1/health](https://saas-t1.tasqoneworkos.workers.dev/api/v1/health) (Dynamic JSON payload with services breakdown)
+- 📊 **System Telemetry & Status Page:** [https://saas-t1.tasqoneworkos.workers.dev/health](https://saas-t1.tasqoneworkos.workers.dev/health) (Interactive diagnostic UI & 60-day reliability strip)
+- 🏢 **Company Registration (Admin):** [https://saas-t1.tasqoneworkos.workers.dev/signup](https://saas-t1.tasqoneworkos.workers.dev/signup)
+- 🔐 **Staff & Team Login:** [https://saas-t1.tasqoneworkos.workers.dev/login](https://saas-t1.tasqoneworkos.workers.dev/login)
+- 💼 **Tailored Solutions:** [https://saas-t1.tasqoneworkos.workers.dev/solutions](https://saas-t1.tasqoneworkos.workers.dev/solutions)
+- 💳 **Pricing & Plans:** [https://saas-t1.tasqoneworkos.workers.dev/pricing](https://saas-t1.tasqoneworkos.workers.dev/pricing)
+- ⚡ **Features & Simulator:** [https://saas-t1.tasqoneworkos.workers.dev/features](https://saas-t1.tasqoneworkos.workers.dev/features)
 
 ---
 
