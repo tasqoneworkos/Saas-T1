@@ -1,6 +1,5 @@
 import {
-  createAdminClient,
-  createClient,
+  createServerDbClient,
 } from "@/infrastructure/supabase/supabaseServer";
 import {
   CustomReportConfig,
@@ -77,7 +76,7 @@ export class SupabaseReportRepository implements IReportRepository {
     orgId: string,
     projectId?: string | null
   ): Promise<ReportTaskRow[]> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     let q = (admin as any)
       .from("tasks")
       .select(
@@ -146,7 +145,7 @@ export class SupabaseReportRepository implements IReportRepository {
   }
 
   async listOrgSprints(orgId: string, projectId?: string | null): Promise<SprintReportRow[]> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     let q = (admin as any)
       .from("sprints")
       .select("id, name, state, start_date, end_date, capacity_points")
@@ -170,7 +169,7 @@ export class SupabaseReportRepository implements IReportRepository {
   }
 
   async listStatusHistory(orgId: string): Promise<StatusHistoryRow[]> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data, error } = await (admin as any)
       .from("task_status_history")
       .select("task_id, from_status, to_status, changed_at")
@@ -187,7 +186,7 @@ export class SupabaseReportRepository implements IReportRepository {
   }
 
   async getOrgMemberNameMap(orgId: string): Promise<Map<string, string>> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data } = await (admin as any)
       .from("profiles")
       .select("id, full_name")
@@ -201,7 +200,7 @@ export class SupabaseReportRepository implements IReportRepository {
   }
 
   async getManagerTeamIds(orgId: string, managerUserId: string): Promise<string[]> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data } = await (admin as any)
       .from("teams")
       .select("id")
@@ -211,7 +210,7 @@ export class SupabaseReportRepository implements IReportRepository {
   }
 
   async listSavedReports(orgId: string, userId: string): Promise<SavedReport[]> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data, error } = await (admin as any)
       .from("analytics_reports")
       .select("*")
@@ -227,7 +226,7 @@ export class SupabaseReportRepository implements IReportRepository {
   }
 
   async getSavedReportById(reportId: string, orgId: string): Promise<SavedReport | null> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data } = await (admin as any)
       .from("analytics_reports")
       .select("*")
@@ -247,7 +246,7 @@ export class SupabaseReportRepository implements IReportRepository {
     config: CustomReportConfig;
     isShared: boolean;
   }): Promise<SavedReport> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     if (input.id) {
       const { data, error } = await (admin as any)
         .from("analytics_reports")
@@ -282,7 +281,7 @@ export class SupabaseReportRepository implements IReportRepository {
   }
 
   async softDeleteReport(reportId: string, orgId: string): Promise<void> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { error } = await (admin as any)
       .from("analytics_reports")
       .update({ deleted_at: new Date().toISOString(), updated_at: new Date().toISOString() })
@@ -292,7 +291,7 @@ export class SupabaseReportRepository implements IReportRepository {
   }
 
   async listReportSchedules(orgId: string, userId: string): Promise<ReportSchedule[]> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data, error } = await (admin as any)
       .from("report_schedules")
       .select("*")
@@ -314,7 +313,7 @@ export class SupabaseReportRepository implements IReportRepository {
     frequency: "daily" | "weekly" | "monthly";
     nextRunAt: string;
   }): Promise<ReportSchedule> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data, error } = await (admin as any)
       .from("report_schedules")
       .insert({
@@ -332,7 +331,7 @@ export class SupabaseReportRepository implements IReportRepository {
   }
 
   async softDeleteReportSchedule(scheduleId: string, orgId: string, userId: string): Promise<void> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { error } = await (admin as any)
       .from("report_schedules")
       .update({ deleted_at: new Date().toISOString(), is_active: false })
@@ -343,7 +342,7 @@ export class SupabaseReportRepository implements IReportRepository {
   }
 
   async listDueSchedules(nowIso: string) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data, error } = await (admin as any)
       .from("report_schedules")
       .select(
@@ -373,7 +372,7 @@ export class SupabaseReportRepository implements IReportRepository {
     sentAt: string,
     nextRunAt: string
   ): Promise<void> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     await (admin as any)
       .from("report_schedules")
       .update({ last_sent_at: sentAt, next_run_at: nextRunAt })

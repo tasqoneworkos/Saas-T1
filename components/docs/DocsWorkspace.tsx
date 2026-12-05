@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useMemo, useRef, useState } from "react";
+import { FeatureDisabledCard } from "@/components/ui/FeatureDisabledCard";
 import {
   BookOpen,
   Download,
@@ -408,18 +409,14 @@ export function DocsWorkspace({ role }: { role: "admin" | "manager" | "employee"
 
   if (flagDisabledMsg) {
     return (
-      <div className="mx-auto max-w-4xl rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6 text-amber-200">
-        <div className="flex items-center gap-3">
-          <BookOpen className="h-6 w-6 text-amber-400" />
-          <h1 className="text-lg font-semibold">Notes & Docs is turned off</h1>
-        </div>
-        <p className="mt-2 text-sm text-amber-100/80">
-          Notes & Docs is not turned on for your company right now.
-        </p>
-        <p className="mt-1 text-xs text-amber-200/70">
-          Ask your admin to turn on Notes & Docs in company settings so your team can write and share pages.
-        </p>
-      </div>
+      <FeatureDisabledCard
+        title="Notes & Docs is turned off"
+        flagKey="docs_wiki"
+        secondaryFlagKey="whiteboard_canvas"
+        canEnable={role === "admin"}
+        onEnabled={loadSpaces}
+        icon={<BookOpen className="h-6 w-6 text-amber-500" />}
+      />
     );
   }
 

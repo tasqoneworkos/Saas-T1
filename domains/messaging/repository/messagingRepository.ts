@@ -1,4 +1,4 @@
-import { createAdminClient } from "@/infrastructure/supabase/supabaseServer";
+import { createServerDbClient } from "@/infrastructure/supabase/supabaseServer";
 import {
   Channel,
   ChannelType,
@@ -115,7 +115,7 @@ function mapMessage(r: any): ChatMessage {
 
 export class SupabaseMessagingRepository implements IMessagingRepository {
   async listAccessibleChannels(orgId: string, userId: string, role: string): Promise<Channel[]> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const [{ data: allChannels, error: chError }, { data: memberships, error: memError }] =
       await Promise.all([
         (admin as any)
@@ -147,7 +147,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async getChannelById(channelId: string, orgId: string): Promise<Channel | null> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data } = await (admin as any)
       .from("channels")
       .select("*")
@@ -159,7 +159,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async isChannelMember(channelId: string, orgId: string, userId: string): Promise<boolean> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data } = await (admin as any)
       .from("channel_members")
       .select("user_id")
@@ -180,7 +180,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
     memberUserIds: string[];
     createdBy: string;
   }): Promise<Channel> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data, error } = await (admin as any)
       .from("channels")
       .insert({
@@ -214,7 +214,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
     orgId: string,
     updates: Partial<{ isArchived: boolean; retentionDays: number | null; topic: string | null }>
   ): Promise<Channel> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const payload: Record<string, unknown> = { updated_at: new Date().toISOString() };
     if (updates.isArchived !== undefined) payload.is_archived = updates.isArchived;
     if (updates.retentionDays !== undefined) payload.retention_days = updates.retentionDays;
@@ -237,7 +237,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
     parentMessageId?: string | null,
     limit: number = 50
   ): Promise<ChatMessage[]> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     let q = (admin as any)
       .from("messages")
       .select("*, profiles:sender_id(full_name), message_reactions(emoji, user_id)")
@@ -257,7 +257,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async getMessageById(messageId: string, orgId: string): Promise<ChatMessage | null> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data } = await (admin as any)
       .from("messages")
       .select("*")
@@ -277,7 +277,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
     attachmentsJson?: Array<{ fileName: string; fileUrl: string }>;
     linkedTaskId?: string | null;
   }): Promise<ChatMessage> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data, error } = await (admin as any)
       .from("messages")
       .insert({
@@ -300,7 +300,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
     orgId: string,
     updates: Partial<{ body: string; isPinned: boolean; editedAt: string; deletedAt: string }>
   ): Promise<ChatMessage> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const payload: Record<string, unknown> = {};
     if (updates.body !== undefined) payload.body = updates.body;
     if (updates.isPinned !== undefined) payload.is_pinned = updates.isPinned;
@@ -319,7 +319,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async toggleReaction(orgId: string, messageId: string, userId: string, emoji: string) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data: existing } = await (admin as any)
       .from("message_reactions")
       .select("emoji")
@@ -348,7 +348,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async toggleBookmark(orgId: string, messageId: string, userId: string) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data: existing } = await (admin as any)
       .from("message_bookmarks")
       .select("message_id")
@@ -374,7 +374,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async markChannelRead(orgId: string, channelId: string, userId: string) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     await (admin as any)
       .from("channel_members")
       .upsert(
@@ -389,7 +389,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async listScheduledMessages(orgId: string, userId: string) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data } = await (admin as any)
       .from("scheduled_messages")
       .select("*")
@@ -408,7 +408,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
     body: string;
     sendAt: string;
   }) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data, error } = await (admin as any)
       .from("scheduled_messages")
       .insert({
@@ -426,7 +426,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async listDueScheduledMessages(nowIso: string) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data } = await (admin as any)
       .from("scheduled_messages")
       .select("*")
@@ -438,7 +438,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async markScheduledMessageSent(id: string, orgId: string) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     await (admin as any)
       .from("scheduled_messages")
       .update({ status: "sent", sent_at: new Date().toISOString() })
@@ -447,7 +447,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async reportMessage(orgId: string, messageId: string, reporterId: string, reason: string) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data, error } = await (admin as any)
       .from("message_reports")
       .insert({ org_id: orgId, message_id: messageId, reporter_id: reporterId, reason })
@@ -458,7 +458,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async listReports(orgId: string) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data } = await (admin as any)
       .from("message_reports")
       .select("*, messages(body, channel_id, sender_id)")
@@ -474,7 +474,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
     resolverId: string,
     status: "resolved" | "dismissed"
   ) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     await (admin as any)
       .from("message_reports")
       .update({ status, resolved_by: resolverId })
@@ -483,7 +483,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async listGuestInvitations(orgId: string): Promise<GuestInvitation[]> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data } = await (admin as any)
       .from("guest_invitations")
       .select("*")
@@ -509,7 +509,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
     expiresAt: string;
     invitedBy: string;
   }): Promise<GuestInvitation> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data, error } = await (admin as any)
       .from("guest_invitations")
       .insert({
@@ -536,7 +536,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async revokeGuestInvitation(invitationId: string, orgId: string) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     await (admin as any)
       .from("guest_invitations")
       .update({ revoked_at: new Date().toISOString() })
@@ -545,7 +545,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
   }
 
   async hasActiveGuestAccess(orgId: string, email: string): Promise<boolean> {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     const { data } = await (admin as any)
       .from("guest_invitations")
       .select("id")
@@ -563,7 +563,7 @@ export class SupabaseMessagingRepository implements IMessagingRepository {
     dndUntil: string | null,
     statusText: string | null
   ) {
-    const admin = createAdminClient();
+    const admin = createServerDbClient();
     await (admin as any).from("user_presence_settings").upsert(
       {
         org_id: orgId,

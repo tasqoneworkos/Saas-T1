@@ -59,3 +59,15 @@ export function createAdminClient() {
     },
   });
 }
+
+/**
+ * Returns an admin Supabase client when SUPABASE_SERVICE_ROLE_KEY is configured,
+ * or falls back to the authenticated user-scoped SSR client (protected by RLS).
+ */
+export function createServerDbClient() {
+  try {
+    return createAdminClient();
+  } catch {
+    return createClient();
+  }
+}

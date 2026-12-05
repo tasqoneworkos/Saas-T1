@@ -12,7 +12,7 @@ import {
 import { ForbiddenError, ValidationError } from "@/shared/errors/domainErrors";
 import { invalidateOrgDashboardCache } from "@/infrastructure/redis/redisClient";
 import { recordActivityLogUseCase } from "@/domains/activity";
-import { createAdminClient } from "@/infrastructure/supabase/supabaseServer";
+import { createAdminClient, createClient } from "@/infrastructure/supabase/supabaseServer";
 
 export async function reassignTaskUseCase(
   context: RequestContext,
@@ -49,7 +49,12 @@ export async function reassignTaskUseCase(
     }
     const url = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
     if (Boolean(url) && !url.includes("your-project-ref")) {
-      const adminClient = createAdminClient();
+      let adminClient: any;
+      try {
+        adminClient = createAdminClient();
+      } catch {
+        adminClient = createClient();
+      }
       const { data: team } = await (adminClient as any)
         .from("teams")
         .select("manager_id")

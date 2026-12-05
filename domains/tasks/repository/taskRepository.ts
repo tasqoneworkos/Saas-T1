@@ -1,6 +1,7 @@
 import {
   createClient,
   createAdminClient,
+  createServerDbClient,
 } from "@/infrastructure/supabase/supabaseServer";
 import {
   Task,
@@ -890,7 +891,7 @@ export class SupabaseTaskRepository implements ITaskRepository, ITaskWorkManagem
       };
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = createServerDbClient();
 
     // Fetch existing task and assignees
     let existingTask: any = null;

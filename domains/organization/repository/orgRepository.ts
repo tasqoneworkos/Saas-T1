@@ -1,4 +1,4 @@
-import { createAdminClient } from "@/infrastructure/supabase/supabaseServer";
+import { createServerDbClient } from "@/infrastructure/supabase/supabaseServer";
 import { Organization, OrgSettingsUpdate } from "../entities/Organization";
 
 export interface IOrgRepository {
@@ -23,7 +23,7 @@ export class SupabaseOrgRepository implements IOrgRepository {
       return null;
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = createServerDbClient();
     const { data: org, error } = await (
       adminClient.from("organizations") as any
     )
@@ -78,7 +78,7 @@ export class SupabaseOrgRepository implements IOrgRepository {
       );
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = createServerDbClient();
     const dbPayload: Record<string, any> = {};
     if (updates.name !== undefined) dbPayload.name = updates.name;
     if (updates.timezone !== undefined) dbPayload.timezone = updates.timezone;
@@ -148,7 +148,7 @@ export class SupabaseOrgRepository implements IOrgRepository {
       return [];
     }
 
-    const adminClient = createAdminClient();
+    const adminClient = createServerDbClient();
     const { data: orgs, error } = await (
       adminClient.from("organizations") as any
     ).select("id, name");
