@@ -38,21 +38,25 @@ export function ChatWorkspace({ role }: ChatWorkspaceProps) {
 
   const loadChannels = useCallback(async () => {
     setError(null);
-    const res = await fetch("/api/v1/chat/channels");
-    const json = await res.json();
-    if (res.status === 403 && String(json.error || "").includes("team_chat")) {
-      setFlagDisabled(true);
-      return;
-    }
-    if (!res.ok || !json.success) {
-      setError(json.error || "Failed to load channels.");
-      return;
-    }
-    setFlagDisabled(false);
-    const list = json.data || [];
-    setChannels(list);
-    if (list.length > 0 && !activeChannelId) {
-      setActiveChannelId(list[0].id);
+    try {
+      const res = await fetch("/api/v1/chat/channels");
+      const json = await res.json();
+      if (res.status === 403 && String(json.error || "").includes("team_chat")) {
+        setFlagDisabled(true);
+        return;
+      }
+      if (!res.ok || !json.success) {
+        setError(json.error || "Could not load channels right now.");
+        return;
+      }
+      setFlagDisabled(false);
+      const list = json.data || [];
+      setChannels(list);
+      if (list.length > 0 && !activeChannelId) {
+        setActiveChannelId(list[0].id);
+      }
+    } catch {
+      setError("Could not load channels right now. Please try again.");
     }
   }, [activeChannelId]);
 
@@ -146,7 +150,7 @@ export function ChatWorkspace({ role }: ChatWorkspaceProps) {
         </div>
       )}
 
-      {!flagDisabled && (
+      {!flagDisabled && !error && (
         <div className="grid grid-cols-1 lg:grid-cols-[260px_1fr] gap-4 min-h-[520px]">
           {/* Channel sidebar */}
           <div className="rounded-2xl border border-slate-200 dark:border-slate-800 bg-white dark:bg-slate-900 p-4 space-y-4">

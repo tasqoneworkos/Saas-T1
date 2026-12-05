@@ -116,19 +116,27 @@ function mapMessage(r: any): ChatMessage {
 export class SupabaseMessagingRepository implements IMessagingRepository {
   async listAccessibleChannels(orgId: string, userId: string, role: string): Promise<Channel[]> {
     const admin = createAdminClient();
-    const [{ data: allChannels }, { data: memberships }] = await Promise.all([
-      (admin as any)
-        .from("channels")
-        .select("*")
-        .eq("org_id", orgId)
-        .is("deleted_at", null)
-        .order("created_at", { ascending: true }),
-      (admin as any)
-        .from("channel_members")
-        .select("channel_id")
-        .eq("org_id", orgId)
-        .eq("user_id", userId),
-    ]);
+    const [{ data: allChannels, error: chError }, { data: memberships, error: memError }] =
+      await Promise.all([
+        (admin as any)
+          .from("channels")
+          .select("*")
+          .eq("org_id", orgId)
+          .is("deleted_at", null)
+          .order("created_at", { ascending: true }),
+        (admin as any)
+          .from("channel_members")
+          .select("channel_id")
+          .eq("org_id", orgId)
+          .eq("user_id", userId),
+      ]);
+    if (chError) {
+      console.warn("[messagingRepository.listAccessibleChannels] channels query failed:", chError.message);
+      return [];
+    }
+    if (memError) {
+      console.warn("[messagingRepository.listAccessibleChannels] channel_members query failed:", memError.message);
+    }
     const memberSet = new Set((memberships || []).map((m: any) => m.channel_id));
     return (allChannels || [])
       .filter((c: any) => {

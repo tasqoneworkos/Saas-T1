@@ -93,22 +93,53 @@ export class SupabaseReportRepository implements IReportRepository {
 
     if (projectId) q = q.eq("project_id", projectId);
     const { data, error } = await q;
-    if (error) throw new Error(error.message);
+    if (!error) {
+      return (data || []).map((t: any) => ({
+        id: t.id,
+        title: t.title,
+        status: t.status,
+        priority: t.priority,
+        issueType: t.issue_type || "task",
+        projectId: t.project_id ?? null,
+        sprintId: t.sprint_id ?? null,
+        teamId: t.team_id ?? null,
+        storyPoints: t.story_points !== null && t.story_points !== undefined ? Number(t.story_points) : null,
+        timeSpentMinutes: Number(t.time_spent_minutes || 0),
+        createdAt: t.created_at,
+        updatedAt: t.updated_at,
+        completedAt: t.completed_at ?? null,
+        dueDate: t.due_date ?? null,
+        assigneeIds: (t.task_assignees || []).map((a: any) => a.user_id),
+      }));
+    }
 
-    return (data || []).map((t: any) => ({
+    // Fallback to core task columns if extended columns are not yet migrated
+    const { data: coreData, error: coreError } = await (admin as any)
+      .from("tasks")
+      .select("id, title, status, priority, team_id, created_at, updated_at, due_date, task_assignees (user_id)")
+      .eq("org_id", orgId)
+      .is("deleted_at", null)
+      .limit(2000);
+
+    if (coreError) {
+      console.warn("[reportRepository.listOrgTasksForReports] fallback failed:", coreError.message);
+      return [];
+    }
+
+    return (coreData || []).map((t: any) => ({
       id: t.id,
       title: t.title,
       status: t.status,
       priority: t.priority,
-      issueType: t.issue_type || "task",
-      projectId: t.project_id ?? null,
-      sprintId: t.sprint_id ?? null,
+      issueType: "task",
+      projectId: null,
+      sprintId: null,
       teamId: t.team_id ?? null,
-      storyPoints: t.story_points !== null && t.story_points !== undefined ? Number(t.story_points) : null,
-      timeSpentMinutes: Number(t.time_spent_minutes || 0),
+      storyPoints: null,
+      timeSpentMinutes: 0,
       createdAt: t.created_at,
       updatedAt: t.updated_at,
-      completedAt: t.completed_at ?? null,
+      completedAt: null,
       dueDate: t.due_date ?? null,
       assigneeIds: (t.task_assignees || []).map((a: any) => a.user_id),
     }));
@@ -124,7 +155,10 @@ export class SupabaseReportRepository implements IReportRepository {
       .order("created_at", { ascending: true });
     if (projectId) q = q.eq("project_id", projectId);
     const { data, error } = await q;
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.warn("[reportRepository.listOrgSprints] query failed:", error.message);
+      return [];
+    }
     return (data || []).map((s: any) => ({
       id: s.id,
       name: s.name,
@@ -177,15 +211,18 @@ export class SupabaseReportRepository implements IReportRepository {
   }
 
   async listSavedReports(orgId: string, userId: string): Promise<SavedReport[]> {
-    const supabase = createClient();
-    const { data, error } = await (supabase as any)
+    const admin = createAdminClient();
+    const { data, error } = await (admin as any)
       .from("analytics_reports")
       .select("*")
       .eq("org_id", orgId)
       .is("deleted_at", null)
       .or(`is_shared.eq.true,user_id.eq.${userId}`)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.warn("[reportRepository.listSavedReports] query failed:", error.message);
+      return [];
+    }
     return (data || []).map(mapSavedReport);
   }
 
@@ -263,7 +300,10 @@ export class SupabaseReportRepository implements IReportRepository {
       .eq("user_id", userId)
       .is("deleted_at", null)
       .order("created_at", { ascending: false });
-    if (error) throw new Error(error.message);
+    if (error) {
+      console.warn("[reportRepository.listReportSchedules] query failed:", error.message);
+      return [];
+    }
     return (data || []).map(mapSchedule);
   }
 
