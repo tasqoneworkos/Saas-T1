@@ -748,7 +748,9 @@ export function TaskDetail({
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(
-          json.error?.message || json.message || "Failed to reassign task"
+          (typeof json.error === "string" ? json.error : json.error?.message) ||
+            json.message ||
+            "Failed to reassign task"
         );
       }
 
@@ -805,7 +807,9 @@ export function TaskDetail({
       const json = await res.json();
       if (!res.ok || !json.success) {
         throw new Error(
-          json.error?.message || json.message || "Failed to delete task"
+          (typeof json.error === "string" ? json.error : json.error?.message) ||
+            json.message ||
+            "Failed to delete task"
         );
       }
 
