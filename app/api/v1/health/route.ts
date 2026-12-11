@@ -1,4 +1,5 @@
 import { NextResponse } from "next/server";
+import { getRedisConfig } from "@/infrastructure/redis/redisClient";
 
 export const runtime = "nodejs";
 export const dynamic = "force-dynamic";
@@ -20,16 +21,24 @@ export async function GET() {
   let dbLatency = 0;
   let redisLatency = 0;
 
-  // DB Liveness Probe
+  // Run DB and Redis probes concurrently to halve worst-case health latency
   const supabaseUrl = (process.env.NEXT_PUBLIC_SUPABASE_URL || "").trim();
   const supabaseAnonKey = (process.env.NEXT_PUBLIC_SUPABASE_ANON_KEY || "").trim();
+  const { url: redisUrl, token: redisToken, isValid: hasValidRedis } = getRedisConfig();
 
-  if (supabaseUrl && !supabaseUrl.includes("your-project-ref") && supabaseAnonKey) {
+  const dbProbe = (async () => {
+    if (!supabaseUrl || supabaseUrl.includes("your-project-ref") || !supabaseAnonKey) {
+      dbStatus = "unconfigured";
+      return;
+    }
     try {
       const dbStart = Date.now();
-      const res = await fetch(`${supabaseUrl}/rest/v1/`, {
-        headers: { apikey: supabaseAnonKey },
-        signal: AbortSignal.timeout(2000),
+      const res = await fetch(`${supabaseUrl}/rest/v1/organizations?select=id&limit=1`, {
+        headers: {
+          apikey: supabaseAnonKey,
+          Authorization: `Bearer ${supabaseAnonKey}`,
+        },
+        signal: AbortSignal.timeout(2500),
       });
       if (!res.ok) {
         dbStatus = "degraded";
@@ -38,15 +47,13 @@ export async function GET() {
     } catch {
       dbStatus = "down";
     }
-  } else {
-    dbStatus = "unconfigured";
-  }
+  })();
 
-  // Redis Liveness Probe
-  const redisUrl = (process.env.UPSTASH_REDIS_REST_URL || "").trim();
-  const redisToken = (process.env.UPSTASH_REDIS_REST_TOKEN || "").trim();
-
-  if (redisUrl && !redisUrl.includes("placeholder") && redisToken) {
+  const redisProbe = (async () => {
+    if (!hasValidRedis || !redisUrl || !redisToken) {
+      redisStatus = "unconfigured";
+      return;
+    }
     try {
       const rStart = Date.now();
       const res = await fetch(`${redisUrl}/get/ping`, {
@@ -60,9 +67,9 @@ export async function GET() {
     } catch {
       redisStatus = "down";
     }
-  } else {
-    redisStatus = "unconfigured";
-  }
+  })();
+
+  await Promise.all([dbProbe, redisProbe]);
 
   const overallStatus = dbStatus === "down" ? "degraded" : "healthy";
 
