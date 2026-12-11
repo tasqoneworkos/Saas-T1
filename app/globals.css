@@ -44,6 +44,7 @@ body {
   -moz-osx-font-smoothing: grayscale;
   overscroll-behavior-y: contain;
   -webkit-overflow-scrolling: touch;
+  overflow-x: clip;
 }
 
 /* 60fps Hardware-Accelerated Smooth Touch & Tap Response */

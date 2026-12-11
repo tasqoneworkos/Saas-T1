@@ -229,7 +229,7 @@ export function SearchWorkspace({ role }: SearchWorkspaceProps) {
               )}
             </div>
 
-            <div className="flex gap-2">
+            <div className="flex flex-col sm:flex-row gap-2">
               <Input
                 value={query}
                 onChange={(e) => setQuery(e.target.value)}
@@ -297,7 +297,7 @@ export function SearchWorkspace({ role }: SearchWorkspaceProps) {
               <h2 className="text-xs font-bold uppercase text-slate-500">
                 Visual Filter Builder
               </h2>
-              <div className="flex gap-2">
+              <div className="flex flex-col sm:flex-row gap-2">
                 <Button
                   size="sm"
                   variant="outline"
@@ -374,7 +374,7 @@ export function SearchWorkspace({ role }: SearchWorkspaceProps) {
                 value={saveName}
                 onChange={(e) => setSaveName(e.target.value)}
                 placeholder="Save current filter as..."
-                className="w-56"
+                className="w-full sm:w-56"
               />
               <label className="inline-flex items-center gap-1.5">
                 <input
@@ -415,7 +415,7 @@ export function SearchWorkspace({ role }: SearchWorkspaceProps) {
                   {hits.map((h) => (
                     <div
                       key={`${h.entityType}-${h.id}`}
-                      className="py-2.5 flex items-center justify-between gap-3 text-xs"
+                      className="py-2.5 flex flex-col sm:flex-row sm:items-center justify-between gap-2 sm:gap-3 text-xs"
                     >
                       <div>
                         <div className="font-semibold text-slate-900 dark:text-white">

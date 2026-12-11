@@ -88,40 +88,40 @@ export function DashboardHeader({
   return (
     <header className="sticky top-0 z-40 flex h-16 w-full items-center justify-between border-b border-slate-200/80 bg-white/80 px-4 backdrop-blur-xl transition-colors duration-200 dark:border-slate-800/80 dark:bg-slate-900/80 sm:px-6">
       {/* Left side: Hamburger (mobile) + Breadcrumbs */}
-      <div className="flex items-center gap-3">
+      <div className="flex min-w-0 flex-1 items-center gap-2 sm:gap-3">
         {onOpenMobileMenu && (
           <button
             type="button"
             onClick={onOpenMobileMenu}
             aria-label="Open navigation menu"
-            className="flex h-9 w-9 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 md:hidden"
+            className="flex h-9 w-9 shrink-0 items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-600 transition hover:bg-slate-100 hover:text-slate-900 dark:border-slate-800 dark:bg-slate-800 dark:text-slate-300 dark:hover:bg-slate-700 md:hidden"
           >
             <Menu className="h-4 w-4" />
           </button>
         )}
 
         {/* Breadcrumb Trail */}
-        <nav aria-label="Breadcrumb" className="flex items-center gap-1.5 text-xs">
+        <nav aria-label="Breadcrumb" className="flex min-w-0 items-center gap-1 text-xs sm:gap-1.5">
           {breadcrumbs.map((crumb, idx) => {
             const isLast = idx === breadcrumbs.length - 1;
             return (
               <React.Fragment key={crumb.label}>
                 {idx > 0 && (
-                  <ChevronRight className="h-3 w-3 text-slate-300 dark:text-slate-600" />
+                  <ChevronRight className="hidden h-3 w-3 shrink-0 text-slate-300 dark:text-slate-600 sm:inline" />
                 )}
                 {isLast ? (
-                  <span className="font-bold text-slate-900 dark:text-white">
+                  <span className="truncate font-bold text-slate-900 dark:text-white">
                     {crumb.label}
                   </span>
                 ) : crumb.href ? (
                   <Link
                     href={crumb.href}
-                    className="cursor-pointer rounded-md px-1 py-0.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
+                    className="hidden cursor-pointer truncate rounded-md px-1 py-0.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400 sm:inline"
                   >
                     {crumb.label}
                   </Link>
                 ) : (
-                  <span className="text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200">
+                  <span className="hidden truncate text-slate-500 hover:text-slate-700 dark:text-slate-400 dark:hover:text-slate-200 sm:inline">
                     {crumb.label}
                   </span>
                 )}

@@ -9,19 +9,29 @@ function decodeBase64Url(input: string): string {
   return atob(b64 + pad);
 }
 
-/**
- * Checks whether the Supabase auth cookie holds an access token that is still
- * fresh (> 90s before expiry), so `/api/v1/*` requests can skip redundant remote
- * `getUser()` calls in middleware and let route handlers verify the session.
- */
-function isSessionFreshFromCookies(
+const verifiedTokenCache = new Map<
+  string,
+  { role: string; emailVerified: boolean; email: string; expiresAt: number }
+>();
+
+async function hashAccessToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(token)
+  );
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
+
+function parseSessionFromCookies(
   cookies: Array<{ name: string; value: string }>
-): boolean {
+): { accessToken?: string; isFresh: boolean } | null {
   try {
     const authCookies = cookies
       .filter((c) => /^sb-[^-]+-auth-token(\.\d+)?$/.test(c.name))
       .sort((a, b) => a.name.localeCompare(b.name));
-    if (authCookies.length === 0) return false;
+    if (authCookies.length === 0) return null;
 
     const combined = authCookies.map((c) => c.value).join("");
     const rawJson = combined.startsWith("base64-")
@@ -42,9 +52,12 @@ function isSessionFreshFromCookies(
       }
     }
 
-    return exp > Math.floor(Date.now() / 1000) + 90;
+    return {
+      accessToken: parsed.access_token,
+      isFresh: exp > Math.floor(Date.now() / 1000) + 90,
+    };
   } catch {
-    return false;
+    return null;
   }
 }
 
@@ -195,11 +208,12 @@ export async function middleware(request: NextRequest) {
 
   const allCookies = request.cookies.getAll();
   const hasAuthCookie = allCookies.some((c) => c.name.startsWith("sb-"));
+  const parsedSession = hasAuthCookie ? parseSessionFromCookies(allCookies) : null;
 
   // Skip remote auth checks on public pages and unauthenticated API probes (e.g. /api/v1/health).
   // For authenticated `/api/v1/*` requests, skip redundant remote `getUser()` when the JWT still has >90s left.
   if (!isProtectedRoute) {
-    if (!isApiRoute || !hasAuthCookie || isSessionFreshFromCookies(allCookies)) {
+    if (!isApiRoute || !hasAuthCookie || parsedSession?.isFresh) {
       return response;
     }
   }
@@ -214,6 +228,25 @@ export async function middleware(request: NextRequest) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("error", "database_unreachable");
     return NextResponse.redirect(loginUrl);
+  }
+
+  // Fast L1 cache lookup for already-verified fresh access tokens on page/RSC navigation (<1ms)
+  let tokenHash: string | undefined;
+  if (isProtectedRoute && parsedSession?.isFresh && parsedSession.accessToken) {
+    tokenHash = await hashAccessToken(parsedSession.accessToken);
+    const cached = verifiedTokenCache.get(tokenHash);
+    if (cached && cached.expiresAt > Date.now()) {
+      if (!cached.emailVerified) {
+        const verifyUrl = new URL("/auth/verify-email", request.url);
+        verifyUrl.searchParams.set("email", encodeURIComponent(cached.email));
+        return NextResponse.redirect(verifyUrl);
+      }
+      const redirectPath = evaluateRoleAccess(cached.role, pathname);
+      if (redirectPath) {
+        return NextResponse.redirect(new URL(redirectPath, request.url));
+      }
+      return response;
+    }
   }
 
   const supabase = createServerClient(supabaseUrl, supabaseAnonKey, {
@@ -290,6 +323,19 @@ export async function middleware(request: NextRequest) {
       } catch {
         role = "employee";
       }
+    }
+
+    // Cache verified token claims briefly (20s) to make sidebar navigations sub-millisecond
+    if (tokenHash && response.cookies.getAll().length === 0) {
+      if (verifiedTokenCache.size > 500) {
+        verifiedTokenCache.clear();
+      }
+      verifiedTokenCache.set(tokenHash, {
+        role,
+        emailVerified: isEmailVerified,
+        email: user.email || "",
+        expiresAt: Date.now() + 20_000,
+      });
     }
 
     // 2. Strict 3-Way Cross-Role Confinement

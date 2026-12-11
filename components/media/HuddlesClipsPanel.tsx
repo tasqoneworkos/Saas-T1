@@ -977,7 +977,7 @@ export function HuddlesClipsPanel({
             <select
               value={targetChannelId}
               onChange={(e) => setTargetChannelId(e.target.value)}
-              className="min-w-[220px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              className="w-full sm:w-auto sm:min-w-[220px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             >
               <option value="">Org-wide Quick Call (no specific channel)</option>
               {channels.map((ch) => (
@@ -990,7 +990,7 @@ export function HuddlesClipsPanel({
             <select
               value={targetDmUserId}
               onChange={(e) => setTargetDmUserId(e.target.value)}
-              className="min-w-[220px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+              className="w-full sm:w-auto sm:min-w-[220px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             >
               <option value="">Select teammate or self-note...</option>
               {members.map((m) => (
@@ -1023,7 +1023,7 @@ export function HuddlesClipsPanel({
                 return (
                   <div
                     key={h.id}
-                    className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/70"
+                    className="flex flex-wrap items-center justify-between gap-2 rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/70"
                   >
                     <div>
                       <p className="font-semibold text-slate-900 dark:text-white">
