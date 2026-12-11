@@ -217,15 +217,36 @@ export class UserController {
 
   async getPersonalProfile() {
     const auth = await requireAuth();
-    const { userRepository } = await import("../repository/userRepository");
-    const profile = await userRepository.getProfileById(auth.userId);
-    if (!profile) {
-      throw new NotFoundError("Profile not found.");
+    const cacheKey = `profile:${auth.userId}`;
+    try {
+      const { redisGet, redisSet } = await import("@/infrastructure/redis/redisClient");
+      const cached = await redisGet<any>(cacheKey);
+      if (cached) {
+        return cached;
+      }
+      const { userRepository } = await import("../repository/userRepository");
+      const profile = await userRepository.getProfileById(auth.userId);
+      if (!profile) {
+        throw new NotFoundError("Profile not found.");
+      }
+      const result = {
+        ...profile,
+        email: profile.email || auth.email,
+      };
+      await redisSet(cacheKey, result, 60);
+      return result;
+    } catch (err) {
+      if (err instanceof NotFoundError) throw err;
+      const { userRepository } = await import("../repository/userRepository");
+      const profile = await userRepository.getProfileById(auth.userId);
+      if (!profile) {
+        throw new NotFoundError("Profile not found.");
+      }
+      return {
+        ...profile,
+        email: profile.email || auth.email,
+      };
     }
-    return {
-      ...profile,
-      email: profile.email || auth.email,
-    };
   }
 
   async updatePersonalProfile(updates: {

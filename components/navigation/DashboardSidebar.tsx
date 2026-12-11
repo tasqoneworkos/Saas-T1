@@ -79,30 +79,15 @@ export function DashboardSidebar({
     setCurrentUser(user);
   }, [user]);
 
-  // Eagerly prefetch all sidebar routes so navigation opens immediately on click
-  useEffect(() => {
-    const profileRoute =
-      role === "admin"
-        ? "/admin/profile"
-        : role === "manager"
-          ? "/manager/profile"
-          : "/employee/profile";
-
-    const routesToPrefetch = new Set<string>([homeHref, profileRoute]);
-    for (const group of navGroups) {
-      for (const item of group.items) {
-        if (item.href) routesToPrefetch.add(item.href);
-      }
+  // Prefetch on hover in production only (avoids compiling 15+ routes at once in dev)
+  const handlePrefetch = (href: string) => {
+    if (process.env.NODE_ENV !== "production") return;
+    try {
+      router.prefetch(href);
+    } catch {
+      // Non-blocking prefetch
     }
-
-    routesToPrefetch.forEach((href) => {
-      try {
-        router.prefetch(href);
-      } catch {
-        // Non-blocking prefetch
-      }
-    });
-  }, [homeHref, navGroups, role, router]);
+  };
 
   useEffect(() => {
     const handleProfileUpdate = (e: any) => {
@@ -385,14 +370,9 @@ export function DashboardSidebar({
                       <Link
                         key={item.name}
                         href={item.href}
-                        prefetch={true}
-                        onMouseEnter={() => {
-                          try {
-                            router.prefetch(item.href);
-                          } catch {}
-                        }}
+                        onMouseEnter={() => handlePrefetch(item.href)}
                         onClick={isMobile ? onMobileClose : undefined}
-                        className={`group relative flex cursor-pointer select-none items-center rounded-xl text-[13px] font-medium transition-colors duration-100 active:scale-[0.99] touch-manipulation ${
+                        className={`group relative flex cursor-pointer select-none items-center rounded-xl text-[13px] font-medium transition-colors duration-100 touch-manipulation ${
                           isCollapsed
                             ? "mx-auto h-10 w-10 justify-center"
                             : "w-full gap-3 px-3 py-2.5"
@@ -405,14 +385,14 @@ export function DashboardSidebar({
                       >
                         {/* Active Left Indicator Bar */}
                         {isActive && !isCollapsed && (
-                          <span className="absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-indigo-600 dark:bg-indigo-400" />
+                          <span className="pointer-events-none absolute left-0 top-2 bottom-2 w-1 rounded-r-full bg-indigo-600 dark:bg-indigo-400" />
                         )}
                         {isActive && isCollapsed && (
-                          <span className="absolute -left-1 top-2 bottom-2 w-1 rounded-r-full bg-indigo-600 dark:bg-indigo-400" />
+                          <span className="pointer-events-none absolute -left-1 top-2 bottom-2 w-1 rounded-r-full bg-indigo-600 dark:bg-indigo-400" />
                         )}
 
                         <Icon
-                          className={`flex-shrink-0 transition-transform duration-200 group-hover:scale-110 ${
+                          className={`pointer-events-none flex-shrink-0 transition-transform duration-200 group-hover:scale-110 ${
                             isCollapsed ? "h-5 w-5" : "h-4 w-4"
                           } ${
                             isActive
@@ -423,13 +403,13 @@ export function DashboardSidebar({
 
                         {!isCollapsed && (
                           <>
-                            <span className="min-w-0 flex-1 truncate">
+                            <span className="pointer-events-none min-w-0 flex-1 truncate">
                               {item.name}
                             </span>
                             {item.badge !== undefined &&
                               item.badge !== null && (
                                 <span
-                                  className={`rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
+                                  className={`pointer-events-none rounded-md px-1.5 py-0.5 text-[10px] font-bold ${
                                     item.badgeColor ||
                                     "bg-amber-100 text-amber-700 dark:bg-amber-950/40 dark:text-amber-400"
                                   }`}
@@ -534,7 +514,7 @@ export function DashboardSidebar({
     <>
       {/* ── Desktop Collapsible Sidebar ── */}
       <aside
-        className={`relative sticky top-0 z-30 hidden h-screen max-h-screen flex-shrink-0 flex-col border-r border-slate-200/80 bg-white/90 backdrop-blur-xl transition-all duration-300 ease-in-out dark:border-slate-800/80 dark:bg-slate-900/90 md:flex ${
+        className={`sticky top-0 z-30 hidden h-screen max-h-screen flex-shrink-0 flex-col border-r border-slate-200/80 bg-white/90 backdrop-blur-xl transition-all duration-300 ease-in-out dark:border-slate-800/80 dark:bg-slate-900/90 md:flex ${
           collapsed ? "w-[76px]" : "w-[264px]"
         }`}
       >

@@ -6,6 +6,7 @@ import {
 } from "@/shared/errors/domainErrors";
 import { recordActivityLogUseCase } from "@/domains/activity";
 import { isOrgFeatureEnabledUseCase } from "@/domains/featureFlags";
+import { redisDel, redisGet, redisSet } from "@/infrastructure/redis/redisClient";
 import { assertSafeOutboundWebhookUrl } from "@/domains/integrations/entities/SsrfGuard";
 import { taskRepository } from "@/domains/tasks";
 import {
@@ -44,6 +45,10 @@ async function assertChannelAccess(
   return channel;
 }
 
+export function chatChannelsCacheKey(orgId: string, userId: string): string {
+  return `chat:channels:${orgId}:${userId}`;
+}
+
 export async function listChannelsUseCase(
   context: RequestContext,
   repo: IMessagingRepository = messagingRepository
@@ -52,7 +57,12 @@ export async function listChannelsUseCase(
     const active = await repo.hasActiveGuestAccess(context.orgId, context.email);
     if (!active) return [];
   }
-  return await repo.listAccessibleChannels(context.orgId, context.userId, context.role);
+  const cacheKey = chatChannelsCacheKey(context.orgId, context.userId);
+  const cached = await redisGet<Awaited<ReturnType<IMessagingRepository["listAccessibleChannels"]>>>(cacheKey);
+  if (cached) return cached;
+  const channels = await repo.listAccessibleChannels(context.orgId, context.userId, context.role);
+  await redisSet(cacheKey, channels, 15);
+  return channels;
 }
 
 export async function createChannelUseCase(
@@ -83,6 +93,11 @@ export async function createChannelUseCase(
     memberUserIds: input.memberUserIds || [],
     createdBy: context.userId,
   });
+
+  await redisDel(chatChannelsCacheKey(context.orgId, context.userId));
+  for (const memberId of input.memberUserIds || []) {
+    await redisDel(chatChannelsCacheKey(context.orgId, memberId));
+  }
 
   await recordActivityLogUseCase({
     orgId: context.orgId,

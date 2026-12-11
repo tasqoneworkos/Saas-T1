@@ -2,6 +2,8 @@ import { RequestContext } from "@/shared/types/context";
 import { ForbiddenError } from "@/shared/errors/domainErrors";
 import { Organization, OrgSettingsUpdate } from "../entities/Organization";
 import { IOrgRepository, orgRepository } from "../repository/orgRepository";
+import { redisDel } from "@/infrastructure/redis/redisClient";
+import { orgSettingsCacheKey } from "./getOrgSettings";
 
 export async function updateOrgSettingsUseCase(
   context: RequestContext,
@@ -15,5 +17,6 @@ export async function updateOrgSettingsUseCase(
     );
   }
   const updatedOrg = await repo.updateOrg(context.orgId, updates);
+  await redisDel(orgSettingsCacheKey(context.orgId));
   return updatedOrg;
 }
