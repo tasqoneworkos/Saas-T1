@@ -231,9 +231,9 @@ export function HuddlesClipsPanel({
     (async () => {
       try {
         const [meRes, chanRes, memRes] = await Promise.all([
-          fetchWithSession("/api/v1/profile/me", { cache: "no-store" }),
-          fetchWithSession("/api/v1/messaging/channels", { cache: "no-store" }),
-          fetchWithSession("/api/v1/users/members", { cache: "no-store" }),
+          fetchWithSession("/api/v1/user/profile", { cache: "no-store" }),
+          fetchWithSession("/api/v1/chat/channels", { cache: "no-store" }),
+          fetchWithSession("/api/v1/org/members", { cache: "no-store" }),
         ]);
 
         if (!mounted) return;
@@ -355,11 +355,22 @@ export function HuddlesClipsPanel({
       )
       .subscribe();
 
+    const pollId = setInterval(() => {
+      if (
+        typeof document !== "undefined" &&
+        document.visibilityState === "visible" &&
+        !isRecording
+      ) {
+        loadData();
+      }
+    }, 6000);
+
     return () => {
+      clearInterval(pollId);
       if (bc) bc.close();
       supabase.removeChannel(realtimeChannel);
     };
-  }, [currentOrgId, loadData]);
+  }, [currentOrgId, isRecording, loadData]);
 
   // Cleanup WebRTC and MediaRecorder on unmount
   useEffect(() => {
@@ -981,14 +992,13 @@ export function HuddlesClipsPanel({
               onChange={(e) => setTargetDmUserId(e.target.value)}
               className="min-w-[220px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             >
-              <option value="">Select teammate for direct voice clip...</option>
-              {members
-                .filter((m) => m.id !== currentUserId)
-                .map((m) => (
-                  <option key={m.id} value={m.id}>
-                    {m.fullName} {m.email ? `(${m.email})` : ""}
-                  </option>
-                ))}
+              <option value="">Select teammate or self-note...</option>
+              {members.map((m) => (
+                <option key={m.id} value={m.id}>
+                  {m.fullName}
+                  {m.id === currentUserId ? " (Self / Note)" : m.email ? ` (${m.email})` : ""}
+                </option>
+              ))}
             </select>
           )}
         </div>
