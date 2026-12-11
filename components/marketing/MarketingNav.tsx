@@ -63,7 +63,7 @@ export function MarketingNav() {
                 alt="TASQ-ONE Logo"
                 width={220}
                 height={60}
-                priority
+                style={{ width: "auto" }}
                 className="h-10 w-auto object-contain transition-transform duration-200 group-hover:scale-105 sm:h-11 md:h-12"
               />
             </div>

@@ -90,6 +90,7 @@ export function Modal({
                   alt="TASQ-ONE Logo"
                   width={36}
                   height={36}
+                  style={{ width: "auto" }}
                   className="h-8 w-auto object-contain"
                 />
               </div>

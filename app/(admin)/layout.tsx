@@ -9,6 +9,7 @@ import {
 } from "@/components/navigation/DashboardSidebar";
 import { buildSidebarNavGroups } from "@/components/navigation/roleNavMapper";
 import { DashboardHeader } from "@/components/navigation/DashboardHeader";
+import { SessionGuard } from "@/components/auth/SessionGuard";
 
 export default function AdminLayout({
   children,
@@ -190,6 +191,7 @@ export default function AdminLayout({
 
   return (
     <div className="flex min-h-screen bg-slate-50/70 dark:bg-slate-950">
+      <SessionGuard />
       {/* ── Redesigned Modern Sidebar ── */}
       <DashboardSidebar
         role="admin"

@@ -116,6 +116,7 @@ export function PwaInstallPrompt() {
           alt="TASQ-ONE Logo"
           width={60}
           height={44}
+          style={{ width: "auto" }}
           className="h-9 w-auto object-contain"
         />
       </div>

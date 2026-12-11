@@ -13,6 +13,22 @@ const MAX_DEBUG_EVENTS = 50;
 
 let isInitialized = false;
 
+function isValidPostHogKey(key?: string): key is string {
+  if (!key) return false;
+  const trimmed = key.trim();
+  if (!trimmed || trimmed === "placeholder") return false;
+  const lower = trimmed.toLowerCase();
+  if (
+    lower.includes("your_posthog") ||
+    lower.includes("your-posthog") ||
+    lower.endsWith("_here") ||
+    lower.includes("dummy")
+  ) {
+    return false;
+  }
+  return trimmed.startsWith("phc_") && trimmed.length >= 20;
+}
+
 /**
  * Initializes PostHog on client side with opt-out check
  */
@@ -24,13 +40,14 @@ export function initPostHog(): void {
     process.env.NEXT_PUBLIC_POSTHOG_HOST || "https://us.i.posthog.com";
   const isOptedOut = isAnalyticsOptedOut();
 
-  if (posthogKey && posthogKey !== "placeholder") {
+  if (isValidPostHogKey(posthogKey)) {
     posthog.init(posthogKey, {
       api_host: posthogHost,
       person_profiles: "identified_only",
       capture_pageview: false, // Managed manually
       capture_pageleave: true,
       autocapture: false,
+      disable_external_dependency_loading: true,
       opt_out_capturing_by_default: isOptedOut,
       loaded: (ph) => {
         if (isOptedOut) {

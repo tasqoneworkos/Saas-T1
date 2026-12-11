@@ -17,6 +17,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { fetchWithSession } from "@/lib/http/authFetch";
 import type {
   IssueType,
   ProjectDetailBundle,
@@ -97,10 +98,10 @@ export function ProjectWorkspace({
     setError(null);
     try {
       const [projRes, tasksRes, sprintsRes, viewsRes] = await Promise.all([
-        fetch(`/api/v1/projects/${projectId}`),
-        fetch(`/api/v1/tasks?projectId=${projectId}&limit=500`),
-        fetch(`/api/v1/projects/${projectId}/sprints`),
-        fetch(`/api/v1/projects/${projectId}/views`),
+        fetchWithSession(`/api/v1/projects/${projectId}`),
+        fetchWithSession(`/api/v1/tasks?projectId=${projectId}&limit=500`),
+        fetchWithSession(`/api/v1/projects/${projectId}/sprints`),
+        fetchWithSession(`/api/v1/projects/${projectId}/views`),
       ]);
       const [projJson, tasksJson, sprintsJson, viewsJson] = await Promise.all([
         projRes.json(),

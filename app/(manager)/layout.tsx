@@ -9,6 +9,7 @@ import {
 } from "@/components/navigation/DashboardSidebar";
 import { buildSidebarNavGroups } from "@/components/navigation/roleNavMapper";
 import { DashboardHeader } from "@/components/navigation/DashboardHeader";
+import { SessionGuard } from "@/components/auth/SessionGuard";
 
 export default function ManagerLayout({
   children,
@@ -168,6 +169,7 @@ export default function ManagerLayout({
         onToggleCollapse={handleToggleCollapse}
         homeHref="/manager/dashboard"
       />
+      <SessionGuard />
 
       {/* ── Main Interface Area ── */}
       <div className="flex min-w-0 flex-1 flex-col transition-all duration-300">

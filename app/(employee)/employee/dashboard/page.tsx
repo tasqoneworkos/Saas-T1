@@ -38,6 +38,7 @@ import { TaskDetail } from "@/components/tasks/TaskDetail";
 import { type KanbanTaskItem } from "@/components/tasks/TaskCard";
 import { captureEvent } from "@/lib/analytics/posthog";
 import { createClient } from "@/infrastructure/supabase/supabaseClient";
+import { fetchWithSession } from "@/lib/http/authFetch";
 import {
   useAutoRefresh,
   AutoRefreshBadge,
@@ -525,7 +526,7 @@ export default function EmployeeDashboardPage() {
   const fetchMyTasks = useCallback(async (silent = false) => {
     if (!silent) setIsLoading(true);
     try {
-      const res = await fetch("/api/v1/dashboard/me");
+      const res = await fetchWithSession("/api/v1/dashboard/me");
       const json = await res.json();
       if (json.success && json.data) {
         if (json.data.profile) {

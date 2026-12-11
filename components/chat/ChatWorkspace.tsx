@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { fetchWithSession } from "@/lib/http/authFetch";
 import {
   MessageSquare,
   Hash,
@@ -39,7 +40,7 @@ export function ChatWorkspace({ role }: ChatWorkspaceProps) {
   const loadChannels = useCallback(async () => {
     setError(null);
     try {
-      const res = await fetch("/api/v1/chat/channels");
+      const res = await fetchWithSession("/api/v1/chat/channels");
       const json = await res.json();
       if (res.status === 403 && String(json.error || "").includes("team_chat")) {
         setFlagDisabled(true);

@@ -13,6 +13,7 @@ import { buildSidebarNavGroups } from "@/components/navigation/roleNavMapper";
 import { DashboardHeader } from "@/components/navigation/DashboardHeader";
 import { createClient } from "@/infrastructure/supabase/supabaseClient";
 import { logoutAction } from "@/app/(auth)/actions";
+import { SessionGuard } from "@/components/auth/SessionGuard";
 
 export default function EmployeeLayout({
   children,
@@ -182,6 +183,7 @@ export default function EmployeeLayout({
         onToggleCollapse={handleToggleCollapse}
         homeHref="/employee/dashboard"
       />
+      <SessionGuard />
 
       {/* ── Main Workspace Area ── */}
       <div className="flex min-w-0 flex-1 flex-col transition-all duration-300">

@@ -1,6 +1,6 @@
 import {
   createClient,
-  createAdminClient,
+  createServerDbClient,
 } from "@/infrastructure/supabase/supabaseServer";
 import { UserRole } from "@/infrastructure/supabase/database.types";
 import { RequestContext } from "@/shared/types/context";
@@ -53,10 +53,22 @@ export async function requireAuth(): Promise<RequestContext> {
   }
 
   const supabase = createClient();
-  const {
+  let {
     data: { user },
     error,
   } = await supabase.auth.getUser();
+
+  if (error || !user) {
+    try {
+      const refreshed = await supabase.auth.refreshSession();
+      if (!refreshed.error && refreshed.data?.user) {
+        user = refreshed.data.user;
+        error = null;
+      }
+    } catch {
+      // Ignore refresh errors and fail closed below
+    }
+  }
 
   if (error || !user) {
     throw new UnauthorizedError("Authentication required.");
@@ -97,10 +109,10 @@ export async function requireAuth(): Promise<RequestContext> {
     }
   }
 
-  // 3. Fallback to Admin Client (bypasses RLS) for edge-case lookup only
+  // 3. Fallback to DB Client (service role when available, else RLS client)
   if (!orgId || !role) {
     try {
-      const adminClient = createAdminClient();
+      const adminClient = createServerDbClient();
       const { data: prof } = await (adminClient.from("profiles") as any)
         .select("org_id, role")
         .eq("id", user.id)
@@ -129,7 +141,7 @@ export async function requireAuth(): Promise<RequestContext> {
   if (!orgId && role !== "guest") {
     // If role is verified (non-guest) but org_id is unassigned, link to primary organization
     try {
-      const adminClient = createAdminClient();
+      const adminClient = createServerDbClient();
       const { data: primaryOrg } = await (
         adminClient.from("organizations") as any
       )

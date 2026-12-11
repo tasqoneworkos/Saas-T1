@@ -143,13 +143,18 @@ export async function middleware(request: NextRequest) {
   const isProtectedRoute =
     isAdminRoute || isManagerRoute || isEmployeeRoute || isGuestRoute;
 
-  if (pathname.startsWith("/api/v1/")) {
+  const isApiRoute = pathname.startsWith("/api/v1/");
+  if (isApiRoute) {
     response.headers.set("Cache-Control", "private, no-cache, no-store, must-revalidate");
   }
 
-  // API routes enforce auth, RBAC, and fail-closed checks via requireAuth() / requireRole().
-  // Skip redundant remote supabase.auth.getUser() round-trip in middleware for /api/v1/*.
-  if (!isProtectedRoute) {
+  const hasAuthCookie = request.cookies
+    .getAll()
+    .some((c) => c.name.startsWith("sb-"));
+
+  // Skip remote auth checks on public pages and unauthenticated API probes (e.g. /api/v1/health).
+  // Authenticated /api/v1/* requests still refresh expired Supabase cookies cleanly.
+  if (!isProtectedRoute && !(isApiRoute && hasAuthCookie)) {
     return response;
   }
 
@@ -188,11 +193,24 @@ export async function middleware(request: NextRequest) {
     data: { user },
   } = await supabase.auth.getUser();
 
+  if (isApiRoute) {
+    return response;
+  }
+
+  // Helper to preserve refreshed auth cookies on redirects
+  const redirectWithCookies = (targetUrl: URL) => {
+    const redirectRes = NextResponse.redirect(targetUrl);
+    for (const c of response.cookies.getAll()) {
+      redirectRes.cookies.set(c);
+    }
+    return redirectRes;
+  };
+
   // 1. Unauthenticated users cannot access protected workspace routes
   if (isProtectedRoute && !user) {
     const loginUrl = new URL("/login", request.url);
     loginUrl.searchParams.set("next", pathname);
-    return NextResponse.redirect(loginUrl);
+    return redirectWithCookies(loginUrl);
   }
 
   if (user) {
@@ -201,7 +219,7 @@ export async function middleware(request: NextRequest) {
     if (isProtectedRoute && !isEmailVerified) {
       const verifyUrl = new URL("/auth/verify-email", request.url);
       verifyUrl.searchParams.set("email", encodeURIComponent(user.email || ""));
-      return NextResponse.redirect(verifyUrl);
+      return redirectWithCookies(verifyUrl);
     }
 
     let role =
@@ -231,7 +249,7 @@ export async function middleware(request: NextRequest) {
     // 2. Strict 3-Way Cross-Role Confinement
     const redirectPath = evaluateRoleAccess(role, pathname);
     if (redirectPath) {
-      return NextResponse.redirect(new URL(redirectPath, request.url));
+      return redirectWithCookies(new URL(redirectPath, request.url));
     }
   }
 

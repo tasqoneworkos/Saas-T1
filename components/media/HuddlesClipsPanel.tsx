@@ -3,6 +3,14 @@
 import React, { useCallback, useEffect, useRef, useState } from "react";
 import { Mic, PhoneCall, PhoneOff, Play, ShieldAlert, Video } from "lucide-react";
 import { FeatureDisabledCard } from "@/components/ui/FeatureDisabledCard";
+import { fetchWithSession } from "@/lib/http/authFetch";
+
+const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
+
+interface ChannelOption {
+  id: string;
+  name: string;
+}
 
 interface HuddleItem {
   id: string;
@@ -31,18 +39,21 @@ export function HuddlesClipsPanel({ role }: { role: "admin" | "manager" | "emplo
   const [activeHuddleId, setActiveHuddleId] = useState<string | null>(null);
   const [isRecording, setIsRecording] = useState(false);
   const [targetChannelId, setTargetChannelId] = useState("");
+  const [channels, setChannels] = useState<ChannelOption[]>([]);
   const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
   const [playbackToken, setPlaybackToken] = useState<string | null>(null);
   const [playingClipId, setPlayingClipId] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
+  const recordStartedAtRef = useRef<number>(0);
 
   const loadData = useCallback(async () => {
     setErrorMsg(null);
-    const [hRes, cRes] = await Promise.all([
-      fetch("/api/v1/media/huddles", { cache: "no-store" }),
-      fetch("/api/v1/media/clips", { cache: "no-store" }),
+    const [hRes, cRes, chRes] = await Promise.all([
+      fetchWithSession("/api/v1/media/huddles", { cache: "no-store" }),
+      fetchWithSession("/api/v1/media/clips", { cache: "no-store" }),
+      fetchWithSession("/api/v1/chat/channels", { cache: "no-store" }).catch(() => null),
     ]);
 
     if (hRes.status === 403 && cRes.status === 403) {
@@ -63,6 +74,17 @@ export function HuddlesClipsPanel({ role }: { role: "admin" | "manager" | "emplo
       const cj = await cRes.json();
       setClips(cj.data ?? []);
     }
+    if (chRes && chRes.ok) {
+      const chJson = await chRes.json().catch(() => null);
+      const list: ChannelOption[] = (chJson?.data ?? []).map((c: any) => ({
+        id: c.id,
+        name: c.name || "Channel",
+      }));
+      setChannels(list);
+      if (list.length > 0) {
+        setTargetChannelId((prev) => prev || list[0].id);
+      }
+    }
   }, []);
 
   useEffect(() => {
@@ -74,11 +96,16 @@ export function HuddlesClipsPanel({ role }: { role: "admin" | "manager" | "emplo
       setErrorMsg("Please acknowledge the ephemeral privacy & consent notice before starting a huddle.");
       return;
     }
+    const trimmedChannel = targetChannelId.trim();
+    if (trimmedChannel && !UUID_REGEX.test(trimmedChannel)) {
+      setErrorMsg("Please select a channel from the list or leave the Channel field blank.");
+      return;
+    }
     setErrorMsg(null);
-    const res = await fetch("/api/v1/media/huddles", {
+    const res = await fetchWithSession("/api/v1/media/huddles", {
       method: "POST",
       headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ channelId: targetChannelId.trim() || null }),
+      body: JSON.stringify({ channelId: trimmedChannel || null }),
     });
     const json = await res.json();
     if (!res.ok) {
@@ -91,7 +118,7 @@ export function HuddlesClipsPanel({ role }: { role: "admin" | "manager" | "emplo
   };
 
   const handleHuddleAction = async (huddleId: string, action: "join" | "leave" | "end") => {
-    const res = await fetch("/api/v1/media/huddles", {
+    const res = await fetchWithSession("/api/v1/media/huddles", {
       method: "PATCH",
       headers: { "Content-Type": "application/json" },
       body: JSON.stringify({ huddleId, action }),
@@ -112,8 +139,13 @@ export function HuddlesClipsPanel({ role }: { role: "admin" | "manager" | "emplo
       setErrorMsg("Acknowledge the ephemeral media notice before recording.");
       return;
     }
-    if (!targetChannelId.trim()) {
-      setErrorMsg("Enter a Channel UUID to target the ephemeral voice/video clip.");
+    const trimmedChannel = targetChannelId.trim();
+    if (!trimmedChannel || !UUID_REGEX.test(trimmedChannel)) {
+      setErrorMsg(
+        channels.length > 0
+          ? "Please select a channel before recording a voice clip."
+          : "Create a Team Chat channel first (or enter a valid Channel ID) to send a voice clip."
+      );
       return;
     }
     setErrorMsg(null);
@@ -121,20 +153,25 @@ export function HuddlesClipsPanel({ role }: { role: "admin" | "manager" | "emplo
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
       const recorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
       chunksRef.current = [];
+      recordStartedAtRef.current = Date.now();
       recorder.ondataavailable = (ev) => {
         if (ev.data.size > 0) chunksRef.current.push(ev.data);
       };
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
         const blob = new Blob(chunksRef.current, { type: "audio/webm" });
-        const res = await fetch("/api/v1/media/clips", {
+        const durationSec = Math.max(
+          1,
+          Math.round((Date.now() - recordStartedAtRef.current) / 1000)
+        );
+        const res = await fetchWithSession("/api/v1/media/clips", {
           method: "POST",
           headers: { "Content-Type": "application/json" },
           body: JSON.stringify({
-            channelId: targetChannelId.trim(),
+            channelId: trimmedChannel,
             mimeType: "audio/webm",
             sizeBytes: Math.max(1, blob.size),
-            durationSec: 5,
+            durationSec,
             deletePolicy: "all_played_or_ttl",
             ttlHours: 24,
           }),
@@ -269,12 +306,27 @@ export function HuddlesClipsPanel({ role }: { role: "admin" | "manager" | "emplo
               Start Huddle
             </button>
           </div>
-          <input
-            value={targetChannelId}
-            onChange={(e) => setTargetChannelId(e.target.value)}
-            placeholder="Optional Channel UUID"
-            className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
-          />
+          {channels.length > 0 ? (
+            <select
+              value={targetChannelId}
+              onChange={(e) => setTargetChannelId(e.target.value)}
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
+            >
+              <option value="">General Call (no channel)</option>
+              {channels.map((ch) => (
+                <option key={ch.id} value={ch.id}>
+                  #{ch.name}
+                </option>
+              ))}
+            </select>
+          ) : (
+            <input
+              value={targetChannelId}
+              onChange={(e) => setTargetChannelId(e.target.value)}
+              placeholder="Optional Channel ID (create a channel in Team Chat for voice clips)"
+              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
+            />
+          )}
           <div className="space-y-2">
             {huddles.map((h) => (
               <div

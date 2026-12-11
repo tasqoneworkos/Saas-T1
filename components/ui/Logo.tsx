@@ -19,7 +19,7 @@ export function Logo({
   collapsed = false,
   href = "/",
   className = "",
-  priority = true,
+  priority = false,
 }: LogoProps) {
   const isMark = collapsed || variant === "mark";
 
@@ -76,6 +76,7 @@ export function Logo({
         alt={altText}
         width={360}
         height={fullSizeConfig.height}
+        style={{ width: "auto" }}
         className={`${fullSizeConfig.className} object-contain transition-all`}
         priority={priority}
       />

@@ -5,6 +5,7 @@ import Link from "next/link";
 import { FolderKanban, Plus, ArrowRight, ShieldAlert, Sparkles } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { fetchWithSession } from "@/lib/http/authFetch";
 import type { ProjectItem, UserRole } from "./types";
 
 interface ProjectsHubProps {
@@ -32,7 +33,7 @@ export function ProjectsHub({ role, basePath }: ProjectsHubProps) {
     setError(null);
     setFlagDisabled(false);
     try {
-      const res = await fetch("/api/v1/projects");
+      const res = await fetchWithSession("/api/v1/projects");
       const json = await res.json();
       if (res.status === 403 && String(json.error || "").includes("work_management_v2")) {
         setFlagDisabled(true);

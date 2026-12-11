@@ -1,6 +1,7 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
+import { fetchWithSession } from "@/lib/http/authFetch";
 import {
   BarChart3,
   Download,
@@ -39,10 +40,10 @@ export function ReportsWorkspace({ role }: ReportsWorkspaceProps) {
     setError(null);
     try {
       const [agRes, flRes, cuRes, scRes] = await Promise.all([
-        fetch("/api/v1/reports/agile"),
-        fetch("/api/v1/reports/flow"),
-        fetch("/api/v1/reports/custom"),
-        fetch("/api/v1/reports/schedules"),
+        fetchWithSession("/api/v1/reports/agile"),
+        fetchWithSession("/api/v1/reports/flow"),
+        fetchWithSession("/api/v1/reports/custom"),
+        fetchWithSession("/api/v1/reports/schedules"),
       ]);
       const parseSafe = async (res: Response) => {
         try {
