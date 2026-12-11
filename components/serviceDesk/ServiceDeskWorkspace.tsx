@@ -67,37 +67,41 @@ export function ServiceDeskWorkspace({ role }: { role: "admin" | "manager" | "em
 
   const loadAll = useCallback(async () => {
     setErrorMsg(null);
-    const qRes = await fetch("/api/v1/service-desk/queues", { cache: "no-store" });
-    if (qRes.status === 403) {
-      const qj = await qRes.json().catch(() => ({}));
-      setFlagMsg(qj?.error || "Service Desk feature flag (service_desk) is disabled.");
-      return;
-    }
-    setFlagMsg(null);
-    if (qRes.ok) {
-      const qList: QueueItem[] = (await qRes.json()).data ?? [];
-      setQueues(qList);
-      if (qList.length > 0 && !reqQueueId) setReqQueueId(qList[0].id);
-    }
-
-    const [rRes, pRes] = await Promise.all([
-      fetch("/api/v1/service-desk/requests", { cache: "no-store" }),
-      fetch("/api/v1/notifications/preferences", { cache: "no-store" }),
-    ]);
-
-    if (rRes.ok) {
-      const rList: RequestItem[] = (await rRes.json()).data ?? [];
-      setRequests(rList);
-      if (rList.length > 0 && !selectedReqId) setSelectedReqId(rList[0].id);
-    }
-    if (pRes.ok) {
-      const pref = (await pRes.json()).data;
-      if (pref) {
-        setDigestFreq(pref.digest_frequency ?? "immediate");
-        setQuietStart(pref.quiet_hours_start ?? "22:00");
-        setQuietEnd(pref.quiet_hours_end ?? "07:00");
-        if (pref.preferred_locale === "hi") setLocale("hi");
+    try {
+      const qRes = await fetch("/api/v1/service-desk/queues", { cache: "no-store" });
+      if (qRes.status === 403) {
+        const qj = await qRes.json().catch(() => ({}));
+        setFlagMsg(qj?.error || "Service Desk feature flag (service_desk) is disabled.");
+        return;
       }
+      setFlagMsg(null);
+      if (qRes.ok) {
+        const qList: QueueItem[] = (await qRes.json()).data ?? [];
+        setQueues(qList);
+        if (qList.length > 0 && !reqQueueId) setReqQueueId(qList[0].id);
+      }
+
+      const [rRes, pRes] = await Promise.all([
+        fetch("/api/v1/service-desk/requests", { cache: "no-store" }),
+        fetch("/api/v1/notifications/preferences", { cache: "no-store" }),
+      ]);
+
+      if (rRes.ok) {
+        const rList: RequestItem[] = (await rRes.json()).data ?? [];
+        setRequests(rList);
+        if (rList.length > 0 && !selectedReqId) setSelectedReqId(rList[0].id);
+      }
+      if (pRes.ok) {
+        const pref = (await pRes.json()).data;
+        if (pref) {
+          setDigestFreq(pref.digest_frequency ?? "immediate");
+          setQuietStart(pref.quiet_hours_start ?? "22:00");
+          setQuietEnd(pref.quiet_hours_end ?? "07:00");
+          if (pref.preferred_locale === "hi") setLocale("hi");
+        }
+      }
+    } catch {
+      setErrorMsg("Network error loading Service Desk workspace.");
     }
   }, [reqQueueId, selectedReqId]);
 

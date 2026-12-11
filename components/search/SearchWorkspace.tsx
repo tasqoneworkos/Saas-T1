@@ -1,9 +1,10 @@
 "use client";
 
 import React, { useCallback, useEffect, useState } from "react";
-import { Search, Bookmark, Bell, Plus, Trash2, Sparkles, ShieldAlert, Clock } from "lucide-react";
+import { Search, Bookmark, Bell, Plus, Trash2, ShieldAlert, Clock } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FeatureDisabledCard } from "@/components/ui/FeatureDisabledCard";
 import type {
   FilterSubscription,
   RecentSearch,
@@ -33,7 +34,6 @@ export function SearchWorkspace({ role }: SearchWorkspaceProps) {
   const [subscriptions, setSubscriptions] = useState<FilterSubscription[]>([]);
   const [loading, setLoading] = useState(false);
   const [flagDisabled, setFlagDisabled] = useState(false);
-  const [enablingFlag, setEnablingFlag] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [rules, setRules] = useState<BuilderRule[]>([
@@ -98,23 +98,6 @@ export function SearchWorkspace({ role }: SearchWorkspaceProps) {
     }
   };
 
-  const handleEnableFlag = async () => {
-    setEnablingFlag(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/v1/org/features", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ flagKey: "advanced_search", enabled: true }),
-      });
-      if (res.ok) {
-        await loadSavedAndSubs();
-      }
-    } finally {
-      setEnablingFlag(false);
-    }
-  };
-
   const applyBuilderToTql = () => {
     const compiled = rules
       .filter((r) => r.value.trim())
@@ -133,38 +116,47 @@ export function SearchWorkspace({ role }: SearchWorkspaceProps) {
   const handleSaveFilter = async () => {
     if (!saveName.trim()) return;
     setError(null);
-    const res = await fetch("/api/v1/search/filters", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: saveName.trim(),
-        tqlQuery: query.trim(),
-        filterJson: { rules },
-        isShared: canShare ? saveShared : false,
-        isQuickFilter: saveQuick,
-      }),
-    });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      setError(json.error || "Failed to save filter.");
-      return;
+    try {
+      const res = await fetch("/api/v1/search/filters", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: saveName.trim(),
+          tqlQuery: query.trim(),
+          filterJson: { rules },
+          isShared: canShare ? saveShared : false,
+          isQuickFilter: saveQuick,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.error || "Failed to save filter.");
+        return;
+      }
+      setSaveName("");
+      await loadSavedAndSubs();
+    } catch {
+      setError("Network error saving filter.");
     }
-    setSaveName("");
-    await loadSavedAndSubs();
   };
 
   const handleSubscribe = async (filterId: string) => {
-    const res = await fetch("/api/v1/search/subscriptions", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ filterId, frequency: "daily" }),
-    });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      setError(json.error || "Failed to subscribe.");
-      return;
+    setError(null);
+    try {
+      const res = await fetch("/api/v1/search/subscriptions", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ filterId, frequency: "daily" }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.error || "Failed to subscribe.");
+        return;
+      }
+      await loadSavedAndSubs();
+    } catch {
+      setError("Network error subscribing to filter.");
     }
-    await loadSavedAndSubs();
   };
 
   return (
@@ -180,29 +172,13 @@ export function SearchWorkspace({ role }: SearchWorkspaceProps) {
       </div>
 
       {flagDisabled && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 dark:border-amber-900/60 dark:bg-amber-950/30 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <ShieldAlert className="h-6 w-6 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <h2 className="font-semibold text-slate-900 dark:text-white">
-                Find Anything is turned off right now
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
-                Ask your admin to turn on search so you can quickly find tasks, chats, and files.
-              </p>
-            </div>
-          </div>
-          {role === "admin" && (
-            <Button
-              onClick={handleEnableFlag}
-              disabled={enablingFlag}
-              className="bg-amber-600 hover:bg-amber-700 text-white shrink-0"
-            >
-              <Sparkles className="h-4 w-4 mr-1.5" />
-              {enablingFlag ? "Turning On..." : "Turn On Search"}
-            </Button>
-          )}
-        </div>
+        <FeatureDisabledCard
+          title="Find Anything is turned off"
+          flagKey="advanced_search"
+          canEnable={role === "admin"}
+          onEnabled={loadSavedAndSubs}
+          icon={<ShieldAlert className="h-6 w-6 text-amber-500" />}
+        />
       )}
 
       {error && (

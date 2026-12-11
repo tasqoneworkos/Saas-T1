@@ -2,9 +2,10 @@
 
 import React, { useEffect, useState } from "react";
 import Link from "next/link";
-import { FolderKanban, Plus, ArrowRight, ShieldAlert, Sparkles } from "lucide-react";
+import { FolderKanban, Plus, ArrowRight, ShieldAlert } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FeatureDisabledCard } from "@/components/ui/FeatureDisabledCard";
 import { fetchWithSession } from "@/lib/http/authFetch";
 import type { ProjectItem, UserRole } from "./types";
 
@@ -17,7 +18,6 @@ export function ProjectsHub({ role, basePath }: ProjectsHubProps) {
   const [projects, setProjects] = useState<ProjectItem[]>([]);
   const [loading, setLoading] = useState(true);
   const [flagDisabled, setFlagDisabled] = useState(false);
-  const [enablingFlag, setEnablingFlag] = useState(false);
   const [error, setError] = useState<string | null>(null);
 
   const [showCreate, setShowCreate] = useState(false);
@@ -42,9 +42,7 @@ export function ProjectsHub({ role, basePath }: ProjectsHubProps) {
       if (!res.ok || !json.success) {
         const msg = String(json.error || "Failed to load projects.");
         if (msg.includes("org_feature_flags") || msg.includes("schema cache")) {
-          setError(
-            `${msg} — Run supabase/migrations/20261203_phase0_phase1_parity.sql in your Supabase SQL Editor to create the Phase 0/1 tables and reload the schema cache.`
-          );
+          setError("Could not load projects right now. Please try again in a moment.");
         } else {
           setError(msg);
         }
@@ -61,28 +59,6 @@ export function ProjectsHub({ role, basePath }: ProjectsHubProps) {
   useEffect(() => {
     loadProjects();
   }, []);
-
-  const handleEnableWorkManagement = async () => {
-    setEnablingFlag(true);
-    setError(null);
-    try {
-      const res = await fetch("/api/v1/org/features", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ flagKey: "work_management_v2", enabled: true }),
-      });
-      const json = await res.json();
-      if (!res.ok || !json.success) {
-        setError(json.error || "Failed to enable Work Management V2.");
-        return;
-      }
-      await loadProjects();
-    } catch {
-      setError("Network error enabling feature flag.");
-    } finally {
-      setEnablingFlag(false);
-    }
-  };
 
   const handleCreateProject = async (e: React.FormEvent) => {
     e.preventDefault();
@@ -146,29 +122,13 @@ export function ProjectsHub({ role, basePath }: ProjectsHubProps) {
       )}
 
       {flagDisabled && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 dark:border-amber-900/60 dark:bg-amber-950/30 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <ShieldAlert className="h-6 w-6 text-amber-600 dark:text-amber-400 shrink-0 mt-0.5" />
-            <div>
-              <h2 className="font-semibold text-slate-900 dark:text-white">
-                Work Management V2 is not enabled for your organization yet
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
-                Per-organization rollout guard keeps projects disabled by default until enabled by a Workspace Admin.
-              </p>
-            </div>
-          </div>
-          {role === "admin" && (
-            <Button
-              onClick={handleEnableWorkManagement}
-              disabled={enablingFlag}
-              className="bg-amber-600 hover:bg-amber-700 text-white shrink-0"
-            >
-              <Sparkles className="h-4 w-4 mr-1.5" />
-              {enablingFlag ? "Enabling..." : "Enable Work Management V2"}
-            </Button>
-          )}
-        </div>
+        <FeatureDisabledCard
+          title="Projects is turned off"
+          flagKey="work_management_v2"
+          canEnable={role === "admin"}
+          onEnabled={loadProjects}
+          icon={<ShieldAlert className="h-6 w-6 text-amber-500" />}
+        />
       )}
 
       {showCreate && (

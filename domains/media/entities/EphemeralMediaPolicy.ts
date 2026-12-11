@@ -106,5 +106,6 @@ export function buildEphemeralObjectKey(orgId: string, clipId: string): string {
 }
 
 export function isClipExpired(expiresAtIso: string, nowMs: number = Date.now()): boolean {
-  return new Date(expiresAtIso).getTime() <= nowMs;
+  const ts = Date.parse(expiresAtIso);
+  return Number.isNaN(ts) || ts <= nowMs;
 }

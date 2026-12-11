@@ -17,7 +17,20 @@ import { Button } from "@/components/ui/button";
 export default function PricingPlansPage() {
   const billingActive = isBillingEnabled();
   const [currentPlan] = useState<string>("free");
-  const [isAnnual, setIsAnnual] = useState(false);
+  const [planNotice, setPlanNotice] = useState<string | null>(null);
+
+  const handlePlanSelect = (planId: string, planName: string) => {
+    if (planId === currentPlan) return;
+    if (!billingActive) {
+      setPlanNotice(
+        `${planName} features are already unlocked in your ₹0 Pilot workspace. No card or upgrade payment is required right now.`
+      );
+    } else {
+      setPlanNotice(
+        `Upgrade to ${planName} selected. Contact billing@tasqoneworkos.dev to activate your organization invoice or card subscription.`
+      );
+    }
+  };
 
   return (
     <div className="animate-fade-in mx-auto max-w-6xl space-y-8 pb-16">
@@ -53,6 +66,20 @@ export default function PricingPlansPage() {
               webhooks) are available at no charge.
             </p>
           </div>
+        </div>
+      )}
+
+      {/* Plan selection feedback banner */}
+      {planNotice && (
+        <div className="flex items-center justify-between gap-3 rounded-2xl border border-indigo-500/20 bg-indigo-500/10 px-4 py-3 text-xs text-indigo-800 dark:text-indigo-200">
+          <span>{planNotice}</span>
+          <button
+            type="button"
+            onClick={() => setPlanNotice(null)}
+            className="font-semibold underline hover:opacity-80"
+          >
+            Dismiss
+          </button>
         </div>
       )}
 
@@ -126,6 +153,8 @@ export default function PricingPlansPage() {
                 {billingActive ? (
                   <Button
                     variant={isPro ? "primary" : "outline"}
+                    onClick={() => handlePlanSelect(plan.id, plan.name)}
+                    disabled={isCurrent}
                     className="flex min-h-[44px] w-full items-center justify-center gap-2"
                   >
                     {isCurrent ? (
@@ -140,6 +169,7 @@ export default function PricingPlansPage() {
                 ) : (
                   <Button
                     variant={isPro ? "primary" : "outline"}
+                    onClick={() => handlePlanSelect(plan.id, plan.name)}
                     disabled={isCurrent}
                     className="min-h-[44px] w-full"
                   >

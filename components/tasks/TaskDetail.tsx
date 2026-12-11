@@ -196,6 +196,7 @@ export function TaskDetail({
   const [comments, setComments] = useState<CommentItem[]>([]);
   const [attachments, setAttachments] = useState<AttachmentItem[]>([]);
   const [newComment, setNewComment] = useState("");
+  const [commentError, setCommentError] = useState<string | null>(null);
   const [isSubmittingComment, setIsSubmittingComment] = useState(false);
 
   // Live Organization Members
@@ -434,6 +435,7 @@ export function TaskDetail({
     if (!newComment.trim() || isSubmittingComment) return;
 
     setIsSubmittingComment(true);
+    setCommentError(null);
     try {
       const sanitizedTaskId = encodeURIComponent(task.id);
       const res = await fetch(`/api/v1/tasks/${sanitizedTaskId}/comments`, {
@@ -485,14 +487,14 @@ export function TaskDetail({
           task_title: task.title,
         });
       } else {
-        alert(
+        setCommentError(
           json.error ||
             json.message ||
             "Failed to post comment. Please try again."
         );
       }
     } catch {
-      alert("Network error posting comment. Please try again.");
+      setCommentError("Network error posting comment. Please try again.");
     } finally {
       setIsSubmittingComment(false);
     }
@@ -1457,6 +1459,11 @@ export function TaskDetail({
           </div>
 
           {/* New Comment Input with @mention popup */}
+          {commentError && (
+            <div className="mb-2 rounded-lg border border-rose-500/30 bg-rose-500/10 px-3 py-1.5 text-xs font-medium text-rose-600 dark:text-rose-300">
+              {commentError}
+            </div>
+          )}
           <form onSubmit={handleAddComment} className="relative">
             {/* Mention Suggestions Popup */}
             {filteredMembers.length > 0 && (

@@ -39,10 +39,13 @@ export interface IMediaRepository {
     userId: string;
     orgId: string;
     playbackTokenHash: string;
+    senderId?: string;
   }): Promise<{ verified: boolean; playedCount: number }>;
   countExpectedRecipients(clip: EphemeralMediaRecord): Promise<number>;
   markClipDeleted(clipId: string, orgId: string): Promise<void>;
   listExpiredUndeletedClips(limit?: number): Promise<EphemeralMediaRecord[]>;
+  verifyChannelInOrg?(channelId: string, orgId: string, userId: string): Promise<boolean>;
+  verifyUserInOrg?(targetUserId: string, orgId: string): Promise<boolean>;
 }
 
 function mapHuddle(r: any): HuddleRecord {
@@ -157,6 +160,7 @@ export class SupabaseMediaRepository implements IMediaRepository {
       .select("*")
       .eq("org_id", orgId)
       .is("deleted_at", null)
+      .gt("expires_at", new Date().toISOString())
       .order("created_at", { ascending: false })
       .limit(50);
     if (channelId) {
@@ -233,6 +237,7 @@ export class SupabaseMediaRepository implements IMediaRepository {
     userId: string;
     orgId: string;
     playbackTokenHash: string;
+    senderId?: string;
   }): Promise<{ verified: boolean; playedCount: number }> {
     const admin = createAdminClient();
     const { data: view } = await (admin.from("ephemeral_media_views") as any)
@@ -249,12 +254,16 @@ export class SupabaseMediaRepository implements IMediaRepository {
       .eq("media_id", input.mediaId)
       .eq("user_id", input.userId);
 
-    const { count } = await (admin.from("ephemeral_media_views") as any)
+    let countQuery = (admin.from("ephemeral_media_views") as any)
       .select("user_id", { count: "exact", head: true })
       .eq("media_id", input.mediaId)
       .not("played_at", "is", null);
+    if (input.senderId) {
+      countQuery = countQuery.neq("user_id", input.senderId);
+    }
+    const { count } = await countQuery;
 
-    return { verified: true, playedCount: count ?? 1 };
+    return { verified: true, playedCount: count ?? 0 };
   }
 
   async countExpectedRecipients(clip: EphemeralMediaRecord): Promise<number> {
@@ -288,6 +297,34 @@ export class SupabaseMediaRepository implements IMediaRepository {
       .limit(limit);
     if (error) return [];
     return (data ?? []).map(mapClip);
+  }
+
+  async verifyChannelInOrg(channelId: string, orgId: string, userId: string): Promise<boolean> {
+    const admin = createAdminClient();
+    const { data: channel } = await (admin.from("channels") as any)
+      .select("id, org_id, is_private")
+      .eq("id", channelId)
+      .eq("org_id", orgId)
+      .maybeSingle();
+    if (!channel) return false;
+    if (!channel.is_private) return true;
+    const { data: member } = await (admin.from("channel_members") as any)
+      .select("user_id")
+      .eq("channel_id", channelId)
+      .eq("user_id", userId)
+      .maybeSingle();
+    return Boolean(member);
+  }
+
+  async verifyUserInOrg(targetUserId: string, orgId: string): Promise<boolean> {
+    const admin = createAdminClient();
+    const { data } = await (admin.from("profiles") as any)
+      .select("id")
+      .eq("id", targetUserId)
+      .eq("org_id", orgId)
+      .is("deleted_at", null)
+      .maybeSingle();
+    return Boolean(data);
   }
 }
 

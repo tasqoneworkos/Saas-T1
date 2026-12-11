@@ -1,5 +1,5 @@
 import { NextRequest, NextResponse } from "next/server";
-import { requireAuth } from "@/shared/middleware/rbacGuard";
+import { handleAuthError, requireRole } from "@/shared/middleware/rbacGuard";
 import { userRepository } from "@/domains/users/repository/userRepository";
 import { activityRepository } from "@/domains/activity/repository/activityRepository";
 import { z } from "zod";
@@ -24,15 +24,7 @@ const bulkAddSchema = z.object({
 
 export async function POST(request: NextRequest) {
   try {
-    const auth = await requireAuth();
-
-    // Only Admin can perform bulk member creation
-    if (auth.role !== "admin") {
-      return NextResponse.json(
-        { success: false, error: "Forbidden: Only workspace Admins can bulk add team members." },
-        { status: 403 }
-      );
-    }
+    const auth = await requireRole(["admin"]);
 
     const rawBody = await request.json();
     const parsed = bulkAddSchema.safeParse(rawBody);
@@ -127,11 +119,7 @@ export async function POST(request: NextRequest) {
         results,
       },
     });
-  } catch (err: any) {
-    const status = err?.statusCode || (err?.message?.includes("Unauthorized") ? 401 : 500);
-    return NextResponse.json(
-      { success: false, error: err?.message || "Failed to process bulk member creation." },
-      { status }
-    );
+  } catch (err: unknown) {
+    return handleAuthError(err);
   }
 }

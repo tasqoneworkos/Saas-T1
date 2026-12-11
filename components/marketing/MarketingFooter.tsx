@@ -55,6 +55,7 @@ export function MarketingFooter() {
                     alt="TASQ-ONE Footer Logo"
                     width={160}
                     height={44}
+                    style={{ width: "auto", height: "auto" }}
                     className="h-8 w-auto object-contain sm:h-9"
                   />
                 </div>

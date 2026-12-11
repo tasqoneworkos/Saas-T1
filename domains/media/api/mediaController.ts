@@ -80,10 +80,21 @@ export const mediaController = {
     await assertOrgFeatureEnabledUseCase(context, "ephemeral_clips");
     const playClipId = searchParams.get("playClipId");
     if (playClipId) {
-      return getClipPlaybackUrlUseCase(context, playClipId);
+      const uuidCheck = z.string().uuid().safeParse(playClipId);
+      if (!uuidCheck.success) {
+        throw new ValidationError("Invalid clip ID format.");
+      }
+      return getClipPlaybackUrlUseCase(context, uuidCheck.data);
     }
     const channelId = searchParams.get("channelId");
-    return mediaRepository.listActiveClips(context.orgId, channelId);
+    if (channelId) {
+      const channelCheck = z.string().uuid().safeParse(channelId);
+      if (!channelCheck.success) {
+        throw new ValidationError("Invalid channel ID format.");
+      }
+      return mediaRepository.listActiveClips(context.orgId, channelCheck.data);
+    }
+    return mediaRepository.listActiveClips(context.orgId, null);
   },
 
   async createClipUpload(body: unknown) {

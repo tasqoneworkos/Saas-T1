@@ -133,64 +133,80 @@ export function ProjectWorkspace({
 
   const handleInlineUpdate = async (taskId: string, patch: Record<string, unknown>) => {
     setError(null);
-    const res = await fetch(`/api/v1/tasks/${taskId}`, {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify(patch),
-    });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      setError(json.error || "Update failed.");
-      return;
+    try {
+      const res = await fetch(`/api/v1/tasks/${taskId}`, {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify(patch),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.error || "Update failed.");
+        return;
+      }
+      await loadAll();
+    } catch {
+      setError("Network error updating task.");
     }
-    await loadAll();
   };
 
   const handleCreateIssue = async (e: React.FormEvent) => {
     e.preventDefault();
     if (!newTitle.trim()) return;
     setError(null);
-    const res = await fetch("/api/v1/tasks", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        title: newTitle.trim(),
-        projectId,
-        issueType: newType,
-        priority: newPriority,
-        parentTaskId: newParentId || null,
-        sprintId: newSprintId || null,
-        storyPoints: newPoints ? Number(newPoints) : null,
-        dueDate: newDueDate ? new Date(newDueDate).toISOString() : null,
-      }),
-    });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      setError(json.error || "Failed to create issue.");
-      return;
+    try {
+      const res = await fetch("/api/v1/tasks", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          title: newTitle.trim(),
+          projectId,
+          issueType: newType,
+          priority: newPriority,
+          parentTaskId: newParentId || null,
+          sprintId: newSprintId || null,
+          storyPoints: newPoints ? Number(newPoints) : null,
+          dueDate: newDueDate ? new Date(newDueDate).toISOString() : null,
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.error || "Failed to create issue.");
+        return;
+      }
+      setNewTitle("");
+      setNewParentId("");
+      setNewPoints("");
+      setShowNewIssue(false);
+      await loadAll();
+    } catch {
+      setError("Network error creating issue.");
     }
-    setNewTitle("");
-    setNewParentId("");
-    setNewPoints("");
-    setShowNewIssue(false);
-    await loadAll();
   };
 
   const handleSaveCurrentView = async () => {
     if (!newViewName.trim() || activeTab === "backlog" || activeTab === "settings") return;
-    const res = await fetch(`/api/v1/projects/${projectId}/views`, {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        name: newViewName.trim(),
-        viewType: activeTab,
-        isShared: canManage,
-        config: { groupBy },
-      }),
-    });
-    if (res.ok) {
-      setNewViewName("");
-      await loadAll();
+    setError(null);
+    try {
+      const res = await fetch(`/api/v1/projects/${projectId}/views`, {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          name: newViewName.trim(),
+          viewType: activeTab,
+          isShared: canManage,
+          config: { groupBy },
+        }),
+      });
+      if (res.ok) {
+        setNewViewName("");
+        await loadAll();
+      } else {
+        const json = await res.json().catch(() => ({}));
+        setError(json?.error || "Failed to save view.");
+      }
+    } catch {
+      setError("Network error saving view.");
     }
   };
 

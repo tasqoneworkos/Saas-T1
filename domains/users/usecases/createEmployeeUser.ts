@@ -25,6 +25,11 @@ export async function createEmployeeUserUseCase(
       "Employees are not authorized to create or invite team members."
     );
   }
+  if (context.role !== "admin" && context.role !== "manager") {
+    throw new ForbiddenError(
+      "Only admins and managers are authorized to create or invite team members."
+    );
+  }
 
   // 2. Managers cannot create admins or other managers
   if (context.role === "manager" && input.role !== "employee") {

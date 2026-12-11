@@ -8,13 +8,13 @@ import {
   Clock,
   Users,
   ShieldAlert,
-  Sparkles,
   Bookmark,
   Bell,
   Trash2,
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FeatureDisabledCard } from "@/components/ui/FeatureDisabledCard";
 
 interface ReportsWorkspaceProps {
   role: "admin" | "manager" | "employee";
@@ -31,7 +31,6 @@ export function ReportsWorkspace({ role }: ReportsWorkspaceProps) {
   const [metric, setMetric] = useState<"count" | "storyPoints" | "timeSpentMinutes">("count");
   const [reportName, setReportName] = useState("");
   const [flagDisabled, setFlagDisabled] = useState(false);
-  const [enablingFlag, setEnablingFlag] = useState(false);
   const [loading, setLoading] = useState(true);
   const [error, setError] = useState<string | null>(null);
 
@@ -81,70 +80,78 @@ export function ReportsWorkspace({ role }: ReportsWorkspaceProps) {
     loadAll();
   }, [loadAll]);
 
-  const handleEnableFlag = async () => {
-    setEnablingFlag(true);
-    try {
-      const res = await fetch("/api/v1/org/features", {
-        method: "PATCH",
-        headers: { "Content-Type": "application/json" },
-        body: JSON.stringify({ flagKey: "analytics_reports", enabled: true }),
-      });
-      if (res.ok) await loadAll();
-    } finally {
-      setEnablingFlag(false);
-    }
-  };
-
   const runCustomReport = async (format: "json" | "csv") => {
     setError(null);
-    const res = await fetch("/api/v1/reports/custom", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ mode: "run", config: { groupBy, metric }, format }),
-    });
-    const json = await res.json();
-    if (!res.ok || !json.success) {
-      setError(json.error || "Failed to run report.");
-      return;
-    }
-    setCustomRows(json.data?.rows || []);
-    if (format === "csv" && json.data?.csv) {
-      const blob = new Blob([json.data.csv], { type: "text/csv;charset=utf-8;" });
-      const url = URL.createObjectURL(blob);
-      const a = document.createElement("a");
-      a.href = url;
-      a.download = `tasq-report-${groupBy}-${metric}.csv`;
-      a.click();
-      URL.revokeObjectURL(url);
+    try {
+      const res = await fetch("/api/v1/reports/custom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ mode: "run", config: { groupBy, metric }, format }),
+      });
+      const json = await res.json();
+      if (!res.ok || !json.success) {
+        setError(json.error || "Failed to run report.");
+        return;
+      }
+      setCustomRows(json.data?.rows || []);
+      if (format === "csv" && json.data?.csv) {
+        const blob = new Blob([json.data.csv], { type: "text/csv;charset=utf-8;" });
+        const url = URL.createObjectURL(blob);
+        const a = document.createElement("a");
+        a.href = url;
+        a.download = `tasq-report-${groupBy}-${metric}.csv`;
+        a.click();
+        URL.revokeObjectURL(url);
+      }
+    } catch {
+      setError("Network error running report.");
     }
   };
 
   const saveCustomReport = async () => {
     if (!reportName.trim()) return;
-    const res = await fetch("/api/v1/reports/custom", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        mode: "save",
-        name: reportName.trim(),
-        reportType: "custom",
-        config: { groupBy, metric },
-        isShared: canShare,
-      }),
-    });
-    if (res.ok) {
-      setReportName("");
-      await loadAll();
+    setError(null);
+    try {
+      const res = await fetch("/api/v1/reports/custom", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          mode: "save",
+          name: reportName.trim(),
+          reportType: "custom",
+          config: { groupBy, metric },
+          isShared: canShare,
+        }),
+      });
+      if (res.ok) {
+        setReportName("");
+        await loadAll();
+      } else {
+        const json = await res.json().catch(() => ({}));
+        setError(json?.error || "Failed to save custom report.");
+      }
+    } catch {
+      setError("Network error saving custom report.");
     }
   };
 
   const scheduleReport = async (reportId: string) => {
-    await fetch("/api/v1/reports/schedules", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ reportId, frequency: "weekly" }),
-    });
-    await loadAll();
+    setError(null);
+    try {
+      const res = await fetch("/api/v1/reports/schedules", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ reportId, frequency: "weekly" }),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setError(json?.error || "Failed to schedule report.");
+        return;
+      }
+      await loadAll();
+    } catch {
+      setError("Network error scheduling report.");
+    }
   };
 
   return (
@@ -160,29 +167,13 @@ export function ReportsWorkspace({ role }: ReportsWorkspaceProps) {
       </div>
 
       {flagDisabled && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50/80 dark:border-amber-900/60 dark:bg-amber-950/30 p-6 flex flex-col sm:flex-row sm:items-center justify-between gap-4">
-          <div className="flex items-start gap-3">
-            <ShieldAlert className="h-6 w-6 text-amber-600 shrink-0 mt-0.5" />
-            <div>
-              <h2 className="font-semibold text-slate-900 dark:text-white">
-                Team Reports are turned off right now
-              </h2>
-              <p className="text-sm text-slate-600 dark:text-slate-300 mt-1">
-                Ask your admin to turn on Team Reports to see charts and progress summaries.
-              </p>
-            </div>
-          </div>
-          {role === "admin" && (
-            <Button
-              onClick={handleEnableFlag}
-              disabled={enablingFlag}
-              className="bg-amber-600 hover:bg-amber-700 text-white shrink-0"
-            >
-              <Sparkles className="h-4 w-4 mr-1.5" />
-              {enablingFlag ? "Turning On..." : "Turn On Team Reports"}
-            </Button>
-          )}
-        </div>
+        <FeatureDisabledCard
+          title="Team Reports is turned off"
+          flagKey="analytics_reports"
+          canEnable={role === "admin"}
+          onEnabled={loadAll}
+          icon={<ShieldAlert className="h-6 w-6 text-amber-500" />}
+        />
       )}
 
       {error && (

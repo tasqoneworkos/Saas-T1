@@ -1,5 +1,5 @@
 import { NextResponse } from "next/server";
-import { requireAuth, handleAuthError } from "@/shared/middleware/rbacGuard";
+import { requireRole, handleAuthError } from "@/shared/middleware/rbacGuard";
 import { seedWorkspaceDataUseCase } from "@/domains/tasks/usecases/seedWorkspaceData";
 
 export const runtime = "nodejs";
@@ -21,7 +21,7 @@ export async function POST() {
   }
 
   try {
-    const auth = await requireAuth();
+    const auth = await requireRole(["admin"]);
     const result = await seedWorkspaceDataUseCase(auth.orgId, auth.userId);
 
     return NextResponse.json({

@@ -70,12 +70,21 @@ export function AutomationIntegrationsWorkspace({
   }, [loadTab]);
 
   const enableFlag = async (flagKey: string) => {
-    await fetch("/api/v1/org/features", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ flagKey, enabled: true }),
-    });
-    await loadTab();
+    try {
+      const res = await fetch("/api/v1/org/features", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ flagKey, enabled: true }),
+      });
+      if (!res.ok) {
+        const json = await res.json().catch(() => ({}));
+        setError(json?.error || "Could not turn on this feature.");
+        return;
+      }
+      await loadTab();
+    } catch {
+      setError("Network error updating feature flag.");
+    }
   };
 
   return (

@@ -16,6 +16,7 @@ import {
 } from "lucide-react";
 import { Button } from "@/components/ui/button";
 import { Input } from "@/components/ui/input";
+import { FeatureDisabledCard } from "@/components/ui/FeatureDisabledCard";
 
 interface ChatWorkspaceProps {
   role: "admin" | "manager" | "employee" | "guest";
@@ -109,15 +110,6 @@ export function ChatWorkspace({ role }: ChatWorkspaceProps) {
     }
   };
 
-  const enableChatFlag = async () => {
-    await fetch("/api/v1/org/features", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ flagKey: "team_chat", enabled: true }),
-    });
-    await loadChannels();
-  };
-
   return (
     <div className="space-y-4">
       <div className="flex flex-wrap items-center justify-between gap-3">
@@ -135,14 +127,13 @@ export function ChatWorkspace({ role }: ChatWorkspaceProps) {
       </div>
 
       {flagDisabled && (
-        <div className="rounded-2xl border border-amber-200 bg-amber-50 dark:bg-amber-950/30 p-5 flex items-center justify-between gap-4 text-xs">
-          <span>Team Chat is turned off for your company right now.</span>
-          {role === "admin" && (
-            <Button size="sm" onClick={enableChatFlag}>
-              <Sparkles className="h-3.5 w-3.5 mr-1" /> Turn On Team Chat
-            </Button>
-          )}
-        </div>
+        <FeatureDisabledCard
+          title="Team Chat is turned off"
+          flagKey="team_chat"
+          canEnable={role === "admin"}
+          onEnabled={loadChannels}
+          icon={<MessageSquare className="h-6 w-6 text-amber-500" />}
+        />
       )}
 
       {error && (

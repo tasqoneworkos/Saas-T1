@@ -16,7 +16,14 @@ const nextConfig = {
     "127.0.0.1:3000",
   ],
   experimental: {
-    optimizePackageImports: ["lucide-react", "date-fns"],
+    optimizePackageImports: [
+      "lucide-react",
+      "@supabase/supabase-js",
+      "@supabase/ssr",
+      "posthog-js",
+      "zod",
+      "zustand",
+    ],
   },
   images: {
     unoptimized: true,
@@ -47,6 +54,7 @@ const nextConfig = {
       font-src 'self' data:;
       connect-src 'self' https://*.supabase.co wss://*.supabase.co https://challenges.cloudflare.com https://app.posthog.com https://us.i.posthog.com https://eu.i.posthog.com https://us-assets.i.posthog.com https://eu-assets.i.posthog.com https://api.resend.com https://api.groq.com https://*.r2.cloudflarestorage.com;
       frame-src 'self' https://challenges.cloudflare.com;
+      media-src 'self' blob: https://*.supabase.co https://*.r2.cloudflarestorage.com;
       frame-ancestors 'none';
       form-action 'self';
       base-uri 'self';
@@ -103,8 +111,10 @@ const nextConfig = {
   },
 };
 
-export default withSentryConfig(nextConfig, {
-  silent: true,
-  widenClientFileUpload: true,
-  hideSourceMaps: true,
-});
+export default process.env.NODE_ENV === "production"
+  ? withSentryConfig(nextConfig, {
+      silent: true,
+      widenClientFileUpload: true,
+      hideSourceMaps: true,
+    })
+  : nextConfig;

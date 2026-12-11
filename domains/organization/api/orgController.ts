@@ -3,11 +3,10 @@ import { getOrgSettingsUseCase } from "../usecases/getOrgSettings";
 import { updateOrgSettingsUseCase } from "../usecases/updateOrgSettings";
 import { testSlackWebhookUseCase } from "../usecases/testSlackWebhook";
 import { recordActivityLogUseCase } from "@/domains/activity";
-import { requireAuth } from "@/shared/middleware/rbacGuard";
 
 export class OrgController {
   async getSettings() {
-    const auth = await requireAuth();
+    const auth = await requireRole(["admin", "manager", "employee"]);
     return await getOrgSettingsUseCase(auth);
   }
 

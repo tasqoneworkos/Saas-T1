@@ -10,9 +10,13 @@ import {
   getR2PresignedPutUrl,
   getR2PresignedGetUrl,
   deleteR2Object,
+  hasR2Credentials,
 } from "@/infrastructure/storage/r2Storage";
+import { createAdminClient } from "@/infrastructure/supabase/supabaseServer";
 import {
+  ALLOWED_EPHEMERAL_MIME_TYPES,
   buildEphemeralObjectKey,
+  EPHEMERAL_MAX_SIZE_BYTES,
   isClipExpired,
   validateClipConstraints,
 } from "../entities/EphemeralMediaPolicy";
@@ -24,7 +28,93 @@ export interface R2MediaAdapter {
   deleteObject(key: string): Promise<boolean>;
 }
 
+const SUPABASE_EPHEMERAL_BUCKET = "ephemeral-media";
+let ensureSupabaseBucketPromise: Promise<void> | null = null;
+
+async function ensureSupabaseEphemeralBucket(): Promise<void> {
+  if (!ensureSupabaseBucketPromise) {
+    ensureSupabaseBucketPromise = (async () => {
+      const admin = createAdminClient();
+      const { error: getErr } = await admin.storage.getBucket(SUPABASE_EPHEMERAL_BUCKET);
+      if (!getErr) return;
+      const { error: createErr } = await admin.storage.createBucket(SUPABASE_EPHEMERAL_BUCKET, {
+        public: false,
+        fileSizeLimit: EPHEMERAL_MAX_SIZE_BYTES,
+        allowedMimeTypes: [...ALLOWED_EPHEMERAL_MIME_TYPES],
+      });
+      if (createErr && !createErr.message?.toLowerCase().includes("already exists")) {
+        ensureSupabaseBucketPromise = null;
+        throw new ValidationError(`Could not initialize ephemeral media bucket: ${createErr.message}`);
+      }
+    })();
+  }
+  return ensureSupabaseBucketPromise;
+}
+
+function createSupabaseMediaAdapter(): R2MediaAdapter {
+  const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";
+  const serviceKey = process.env.SUPABASE_SERVICE_ROLE_KEY || "";
+  const hasServiceStorage =
+    Boolean(supabaseUrl) &&
+    !supabaseUrl.includes("your-project-ref") &&
+    Boolean(serviceKey) &&
+    !serviceKey.includes("your-service-role");
+
+  if (!hasServiceStorage) {
+    return {
+      getPresignedPutUrl: async () => {
+        throw new ValidationError(
+          "Media storage is not configured on this server. Configure Cloudflare R2 or Supabase Storage service role credentials."
+        );
+      },
+      getPresignedGetUrl: async () => {
+        throw new ValidationError("Media storage is not configured on this server.");
+      },
+      deleteObject: async () => false,
+    };
+  }
+
+  return {
+    getPresignedPutUrl: async (key) => {
+      await ensureSupabaseEphemeralBucket();
+      const admin = createAdminClient();
+      const { data, error } = await admin.storage
+        .from(SUPABASE_EPHEMERAL_BUCKET)
+        .createSignedUploadUrl(key, { upsert: true });
+      if (error || !data?.signedUrl) {
+        throw new ValidationError(`Failed to prepare upload URL: ${error?.message || "unknown error"}`);
+      }
+      return { uploadUrl: data.signedUrl, fileUrl: key };
+    },
+    getPresignedGetUrl: async (key, expiresInSeconds) => {
+      const admin = createAdminClient();
+      const { data, error } = await admin.storage
+        .from(SUPABASE_EPHEMERAL_BUCKET)
+        .createSignedUrl(key, expiresInSeconds);
+      if (error || !data?.signedUrl) {
+        throw new NotFoundError("Ephemeral media object is no longer available.");
+      }
+      return data.signedUrl;
+    },
+    deleteObject: async (key) => {
+      try {
+        const admin = createAdminClient();
+        const { error } = await admin.storage
+          .from(SUPABASE_EPHEMERAL_BUCKET)
+          .remove([key]);
+        return !error;
+      } catch {
+        return false;
+      }
+    },
+  };
+}
+
 function getDefaultR2Adapter(): R2MediaAdapter {
+  if (!hasR2Credentials()) {
+    return createSupabaseMediaAdapter();
+  }
+
   const bucket = process.env.CLOUDFLARE_R2_BUCKET || "tasq-attachments";
   const endpoint = process.env.CLOUDFLARE_R2_ENDPOINT || "";
   const accessKeyId = process.env.CLOUDFLARE_R2_ACCESS_KEY_ID || "";
@@ -51,6 +141,12 @@ export async function startHuddleUseCase(
 ) {
   if (context.role === "guest") {
     throw new ForbiddenError("Guests cannot start huddles.");
+  }
+  if (input.channelId && repo.verifyChannelInOrg) {
+    const allowed = await repo.verifyChannelInOrg(input.channelId, context.orgId, context.userId);
+    if (!allowed) {
+      throw new ForbiddenError("Target channel was not found in your organization or access is denied.");
+    }
   }
   const huddle = await repo.createHuddle({
     orgId: context.orgId,
@@ -120,6 +216,18 @@ export async function createClipUploadUseCase(
   if (!input.channelId && !input.dmRecipientId) {
     throw new ValidationError("A clip must target either a channelId or dmRecipientId.");
   }
+  if (input.channelId && repo.verifyChannelInOrg) {
+    const allowed = await repo.verifyChannelInOrg(input.channelId, context.orgId, context.userId);
+    if (!allowed) {
+      throw new ForbiddenError("Target channel was not found in your organization or access is denied.");
+    }
+  }
+  if (input.dmRecipientId && repo.verifyUserInOrg) {
+    const validUser = await repo.verifyUserInOrg(input.dmRecipientId, context.orgId);
+    if (!validUser) {
+      throw new ValidationError("DM recipient is not an active member of your organization.");
+    }
+  }
   const check = validateClipConstraints({
     mimeType: input.mimeType,
     sizeBytes: input.sizeBytes,
@@ -174,6 +282,12 @@ export async function getClipPlaybackUrlUseCase(
   if (clip.dmRecipientId && clip.dmRecipientId !== context.userId && clip.senderId !== context.userId) {
     throw new ForbiddenError("You are not a recipient of this DM clip.");
   }
+  if (clip.channelId && repo.verifyChannelInOrg) {
+    const allowed = await repo.verifyChannelInOrg(clip.channelId, context.orgId, context.userId);
+    if (!allowed) {
+      throw new ForbiddenError("You do not have access to clips in this channel.");
+    }
+  }
   // Layer 2: Lazy deletion on access after expires_at
   if (isClipExpired(clip.expiresAt)) {
     await r2.deleteObject(clip.objectKey).catch(() => false);
@@ -209,6 +323,7 @@ export async function completeClipPlaybackUseCase(
     userId: context.userId,
     orgId: context.orgId,
     playbackTokenHash: hashPlaybackToken(input.playbackToken),
+    senderId: clip.senderId,
   });
   if (!verified) {
     throw new ForbiddenError("Invalid playback completion token.");

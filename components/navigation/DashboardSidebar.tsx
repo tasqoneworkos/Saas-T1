@@ -16,8 +16,7 @@ import {
   X,
 } from "lucide-react";
 import { Logo } from "@/components/ui/Logo";
-import { createClient } from "@/infrastructure/supabase/supabaseClient";
-import { logoutAction } from "@/app/(auth)/actions";
+import { performClientSignOut } from "@/lib/auth/clientSignOut";
 
 export interface NavItem {
   name: string;
@@ -138,15 +137,7 @@ export function DashboardSidebar({
     e.preventDefault();
     if (isLoggingOut) return;
     setIsLoggingOut(true);
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut().catch(() => {});
-      await logoutAction().catch(() => {});
-    } catch {
-      // Best-effort logout
-    } finally {
-      window.location.href = "/";
-    }
+    await performClientSignOut("/");
   };
 
   const handleCopyCode = (code: string) => {
@@ -257,7 +248,6 @@ export function DashboardSidebar({
               >
                 <Link
                   href={homeHref}
-                  prefetch={true}
                   onClick={isMobile ? onMobileClose : undefined}
                   className="flex w-full cursor-pointer items-center justify-between gap-2 p-3 select-none active:scale-[0.99]"
                 >
@@ -319,7 +309,6 @@ export function DashboardSidebar({
             <div className="flex flex-shrink-0 justify-center py-2.5 border-b border-slate-100 dark:border-slate-800/60">
               <Link
                 href={homeHref}
-                prefetch={true}
                 onClick={isMobile ? onMobileClose : undefined}
                 className="flex h-9 w-9 cursor-pointer items-center justify-center rounded-xl border border-slate-200/80 bg-slate-50 text-slate-600 shadow-xs transition hover:border-indigo-400/50 hover:bg-indigo-50/50 dark:border-slate-800 dark:bg-slate-800/80 dark:text-slate-300"
                 title={`${user?.orgName || user?.teamName || "Workspace"} (${roleConfig.label})`}
@@ -345,7 +334,6 @@ export function DashboardSidebar({
                   ) : group.items[0]?.href ? (
                     <Link
                       href={group.items[0].href}
-                      prefetch={true}
                       onClick={isMobile ? onMobileClose : undefined}
                       className="block w-full cursor-pointer rounded-lg px-3 py-1 text-[10px] font-bold uppercase tracking-wider text-slate-400 transition-colors duration-100 hover:bg-slate-100/70 hover:text-indigo-600 dark:text-slate-500 dark:hover:bg-slate-800/50 dark:hover:text-indigo-400"
                     >

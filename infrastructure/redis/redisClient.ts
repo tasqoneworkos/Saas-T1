@@ -8,6 +8,7 @@ import { logger } from "@/infrastructure/logger/logger";
 // L1 In-memory cache for sub-millisecond local responses
 const memoryCache = new Map<string, { value: any; expiresAt: number }>();
 const memoryRateLimit = new Map<string, { count: number; expiresAt: number }>();
+let hasWarnedMemoryRateLimit = false;
 
 /**
  * Sweeps expired keys from in-memory rate limiter and L1 cache to prevent memory leaks.
@@ -125,23 +126,25 @@ export async function redisSet(
   });
 
   const { url, token, isValid } = getRedisConfig();
-  if (!isValid) return true;
+  if (!isValid || !url || !token) return true;
 
   const serialized = typeof value === "string" ? value : JSON.stringify(value);
 
   try {
-    // Non-blocking background sync to Upstash.
+    // Non-blocking background sync to Upstash via POST body (avoids URL length limits).
     // STALE-CACHE POLICY: if this write fails, L1 memory cache still serves
     // fresh data for up to exSeconds. Stale cache on write failure is acceptable
     // for dashboard/notification data. Not acceptable for auth tokens (don't cache those here).
-    fetch(
-      `${url}/set/${encodeURIComponent(key)}/${encodeURIComponent(serialized)}?EX=${exSeconds}`,
-      {
-        headers: { Authorization: `Bearer ${token}` },
-        cache: "no-store",
-        signal: AbortSignal.timeout(800),
-      }
-    ).catch((err: unknown) => {
+    fetch(url, {
+      method: "POST",
+      headers: {
+        Authorization: `Bearer ${token}`,
+        "Content-Type": "application/json",
+      },
+      body: JSON.stringify(["SET", key, serialized, "EX", String(exSeconds)]),
+      cache: "no-store",
+      signal: AbortSignal.timeout(800),
+    }).catch((err: unknown) => {
       logger.warn({
         event: "redis_write_failed",
         key,
@@ -167,7 +170,7 @@ export async function redisDel(key: string): Promise<boolean> {
   memoryCache.delete(key);
 
   const { url, token, isValid } = getRedisConfig();
-  if (!isValid) return true;
+  if (!isValid || !url || !token) return true;
 
   try {
     fetch(`${url}/del/${encodeURIComponent(key)}`, {
@@ -304,11 +307,14 @@ export async function checkRateLimit(
   }
 
   // Resilient in-memory fallback (handles dev, test, and production when remote Upstash is unconfigured or unreachable)
-  logger.warn({
-    event: "rate_limit_memory_fallback",
-    key,
-    message: "Using in-memory rate limiting fallback.",
-  });
+  if (!hasWarnedMemoryRateLimit) {
+    hasWarnedMemoryRateLimit = true;
+    logger.warn({
+      event: "rate_limit_memory_fallback",
+      key,
+      message: "Using in-memory rate limiting fallback.",
+    });
+  }
   const now = Date.now();
   const entry = memoryRateLimit.get(key);
 
@@ -372,7 +378,7 @@ export async function incrementQuota(
 
 export async function acquireIdempotencyKey(key: string, ttlSeconds: number = 86400): Promise<boolean> {
   const { url, token, isValid } = getRedisConfig();
-  if (!isValid) return true; // Fallback to allowing request if no redis
+  if (!isValid || !url || !token) return true; // Fallback to allowing request if no redis
 
   try {
     const res = await fetch(`${url}/pipeline`, {

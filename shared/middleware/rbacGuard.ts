@@ -26,14 +26,31 @@ export class AuthError extends DomainError {
 // In-memory cache for resolved user contexts (15s TTL) to prevent hammering Supabase auth on parallel requests
 const authContextCache = new Map<
   string,
-  { context: RequestContext; expiresAt: number }
+  { context: RequestContext; expiresAt: number; tokenHash?: string }
 >();
+const tokenToUserCache = new Map<string, { userId: string; expiresAt: number }>();
+
+async function hashAccessToken(token: string): Promise<string> {
+  const digest = await crypto.subtle.digest(
+    "SHA-256",
+    new TextEncoder().encode(token)
+  );
+  return Array.from(new Uint8Array(digest))
+    .map((b) => b.toString(16).padStart(2, "0"))
+    .join("");
+}
 
 export function invalidateAuthCache(userId?: string) {
   if (userId) {
     authContextCache.delete(userId);
+    for (const [hash, entry] of tokenToUserCache.entries()) {
+      if (entry.userId === userId) {
+        tokenToUserCache.delete(hash);
+      }
+    }
   } else {
     authContextCache.clear();
+    tokenToUserCache.clear();
   }
 }
 
@@ -53,6 +70,37 @@ export async function requireAuth(): Promise<RequestContext> {
   }
 
   const supabase = createClient();
+  let tokenHash: string | undefined;
+
+  // Reuse verified context when the exact same access_token was verified within the last 10s
+  if (typeof supabase.auth.getSession === "function") {
+    try {
+      const sessionRes = await supabase.auth.getSession();
+      const accessToken = sessionRes?.data?.session?.access_token;
+      const expiresAtSec = sessionRes?.data?.session?.expires_at;
+      const notExpired =
+        typeof expiresAtSec !== "number" ||
+        expiresAtSec > Math.floor(Date.now() / 1000) + 15;
+      if (accessToken && notExpired) {
+        tokenHash = await hashAccessToken(accessToken);
+        const tokenEntry = tokenToUserCache.get(tokenHash);
+        const now = Date.now();
+        if (tokenEntry && tokenEntry.expiresAt > now) {
+          const cachedByToken = authContextCache.get(tokenEntry.userId);
+          if (
+            cachedByToken &&
+            cachedByToken.expiresAt > now &&
+            cachedByToken.tokenHash === tokenHash
+          ) {
+            return cachedByToken.context;
+          }
+        }
+      }
+    } catch {
+      // Fall through to remote auth verification
+    }
+  }
+
   let {
     data: { user },
     error,
@@ -64,6 +112,9 @@ export async function requireAuth(): Promise<RequestContext> {
       if (!refreshed.error && refreshed.data?.user) {
         user = refreshed.data.user;
         error = null;
+        if (refreshed.data.session?.access_token) {
+          tokenHash = await hashAccessToken(refreshed.data.session.access_token);
+        }
       }
     } catch {
       // Ignore refresh errors and fail closed below
@@ -77,6 +128,13 @@ export async function requireAuth(): Promise<RequestContext> {
   // Fast L1 Memory Cache Check (0ms)
   const cached = authContextCache.get(user.id);
   if (cached && cached.expiresAt > Date.now()) {
+    if (tokenHash && !cached.tokenHash) {
+      cached.tokenHash = tokenHash;
+      tokenToUserCache.set(tokenHash, {
+        userId: user.id,
+        expiresAt: Math.min(cached.expiresAt, Date.now() + 10_000),
+      });
+    }
     return cached.context;
   }
 
@@ -93,7 +151,7 @@ export async function requireAuth(): Promise<RequestContext> {
   if (!orgId || !role) {
     const { data } = await supabase
       .from("profiles")
-      .select("org_id, role")
+      .select("org_id, role, deleted_at")
       .eq("id", user.id)
       .maybeSingle();
 
@@ -114,7 +172,7 @@ export async function requireAuth(): Promise<RequestContext> {
     try {
       const adminClient = createServerDbClient();
       const { data: prof } = await (adminClient.from("profiles") as any)
-        .select("org_id, role")
+        .select("org_id, role, deleted_at")
         .eq("id", user.id)
         .maybeSingle();
 
@@ -128,6 +186,7 @@ export async function requireAuth(): Promise<RequestContext> {
         role = prof.role as UserRole;
       }
     } catch (adminErr) {
+      if (adminErr instanceof ForbiddenError) throw adminErr;
       console.error("[requireAuth] Admin fallback lookup failed:", adminErr);
     }
   }
@@ -173,10 +232,33 @@ export async function requireAuth(): Promise<RequestContext> {
     email: user.email || "",
   };
 
-  // Cache for 15 seconds to eliminate repeated DB lookups on parallel requests
-  authContextCache.set(user.id, { context, expiresAt: Date.now() + 15000 });
+  // Cache for 15 seconds to eliminate repeated DB lookups on parallel requests (token shortcut bounded to 10s)
+  const now = Date.now();
+  const contextExpiresAt = now + 15000;
+  authContextCache.set(user.id, {
+    context,
+    expiresAt: contextExpiresAt,
+    tokenHash,
+  });
+  if (tokenHash) {
+    tokenToUserCache.set(tokenHash, {
+      userId: user.id,
+      expiresAt: now + 10000,
+    });
+  }
 
   return context;
+}
+
+export function assertAllowedRole(
+  authContext: RequestContext,
+  allowedRoles: UserRole[]
+): void {
+  if (!allowedRoles.includes(authContext.role)) {
+    throw new ForbiddenError(
+      `Forbidden: Action requires one of [${allowedRoles.join(", ")}] roles. Current role: ${authContext.role}`
+    );
+  }
 }
 
 /**
@@ -187,13 +269,7 @@ export async function requireRole(
   allowedRoles: UserRole[]
 ): Promise<RequestContext> {
   const authContext = await requireAuth();
-
-  if (!allowedRoles.includes(authContext.role)) {
-    throw new ForbiddenError(
-      `Forbidden: Action requires one of [${allowedRoles.join(", ")}] roles. Current role: ${authContext.role}`
-    );
-  }
-
+  assertAllowedRole(authContext, allowedRoles);
   return authContext;
 }
 

@@ -39,7 +39,7 @@ export class SupabaseAttachmentRepository implements IAttachmentRepository {
       const { data: attachments, error } = await (
         client.from("task_attachments") as any
       )
-        .select("id, task_id, file_name, file_url, created_at")
+        .select("id, task_id, file_name, file_url, uploaded_by, created_at")
         .eq("task_id", taskId)
         .order("created_at", { ascending: false });
 
@@ -124,7 +124,7 @@ export class SupabaseAttachmentRepository implements IAttachmentRepository {
         client.from("task_attachments") as any
       )
         .insert(insertPayload)
-        .select("id, task_id, file_name, file_url, created_at")
+        .select("id, task_id, file_name, file_url, uploaded_by, created_at")
         .single();
 
       // If select failed or insert needed fallback, try select *

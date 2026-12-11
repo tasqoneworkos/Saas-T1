@@ -31,12 +31,12 @@ async function getClientIp(): Promise<string> {
 
 export class UserController {
   async getMembers() {
-    const auth = await requireAuth();
+    const auth = await requireRole(["admin", "manager", "employee"]);
     return await listOrgMembersUseCase(auth);
   }
 
   async getProfile(userId: string) {
-    const auth = await requireAuth();
+    const auth = await requireRole(["admin", "manager", "employee"]);
     const { userRepository } = await import("../repository/userRepository");
     const profile = await getUserProfileUseCase(userId);
     // SECURITY: Verify the requested profile belongs to the caller's org
@@ -47,7 +47,7 @@ export class UserController {
   }
 
   async createMember(input: CreateEmployeeInput) {
-    const auth = await requireAuth();
+    const auth = await requireRole(["admin", "manager"]);
 
     const ip = await getClientIp();
     const rateLimitKey = `ratelimit:create-member:${auth.orgId}:${ip}`;
@@ -63,7 +63,7 @@ export class UserController {
   }
 
   async updateRole(userId: string, role: "admin" | "manager" | "employee") {
-    const auth = await requireAuth();
+    const auth = await requireRole(["admin"]);
     return await updateUserRoleUseCase(auth, { userId, role });
   }
 
@@ -179,7 +179,7 @@ export class UserController {
   }
 
   async inviteMember(input: InviteUserInput) {
-    const auth = await requireAuth();
+    const auth = await requireRole(["admin", "manager"]);
 
     // Rate limiting on invite generation (10 per 5 mins per org/IP)
     const ip = await getClientIp();
@@ -211,7 +211,7 @@ export class UserController {
   }
 
   async removeMember(targetUserId: string) {
-    const auth = await requireAuth();
+    const auth = await requireRole(["admin", "manager"]);
     return await removeUserUseCase(auth, targetUserId);
   }
 

@@ -118,21 +118,25 @@ export function DocsWorkspace({ role }: { role: "admin" | "manager" | "employee"
 
   const loadSpaces = useCallback(async () => {
     setErrorMsg(null);
-    const res = await fetch("/api/v1/docs/spaces", { cache: "no-store" });
-    const json = await res.json();
-    if (!res.ok) {
-      if (res.status === 403 || String(json?.error || "").toLowerCase().includes("flag")) {
-        setFlagDisabledMsg(json?.error || "Docs & Wiki feature flag (docs_wiki) is disabled for this organization.");
-      } else {
-        setErrorMsg(json?.error || "Failed to load doc spaces.");
+    try {
+      const res = await fetch("/api/v1/docs/spaces", { cache: "no-store" });
+      const json = await res.json();
+      if (!res.ok) {
+        if (res.status === 403 || String(json?.error || "").toLowerCase().includes("flag")) {
+          setFlagDisabledMsg(json?.error || "Docs & Wiki feature flag (docs_wiki) is disabled for this organization.");
+        } else {
+          setErrorMsg(json?.error || "Failed to load doc spaces.");
+        }
+        return;
       }
-      return;
-    }
-    setFlagDisabledMsg(null);
-    const list: DocSpace[] = json.data ?? [];
-    setSpaces(list);
-    if (list.length > 0 && !selectedSpaceId) {
-      setSelectedSpaceId(list[0].id);
+      setFlagDisabledMsg(null);
+      const list: DocSpace[] = json.data ?? [];
+      setSpaces(list);
+      if (list.length > 0 && !selectedSpaceId) {
+        setSelectedSpaceId(list[0].id);
+      }
+    } catch {
+      setErrorMsg("Network error loading doc spaces.");
     }
   }, [selectedSpaceId]);
 
@@ -141,20 +145,24 @@ export function DocsWorkspace({ role }: { role: "admin" | "manager" | "employee"
       setPages([]);
       return;
     }
-    const res = await fetch(`/api/v1/docs/pages?spaceId=${encodeURIComponent(spaceId)}`, {
-      cache: "no-store",
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      setErrorMsg(json?.error || "Failed to load pages.");
-      return;
-    }
-    const list: DocPage[] = json.data ?? [];
-    setPages(list);
-    if (list.length > 0) {
-      setSelectedPageId((prev) => (list.some((p) => p.id === prev) ? prev : list[0].id));
-    } else {
-      setSelectedPageId("");
+    try {
+      const res = await fetch(`/api/v1/docs/pages?spaceId=${encodeURIComponent(spaceId)}`, {
+        cache: "no-store",
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setErrorMsg(json?.error || "Failed to load pages.");
+        return;
+      }
+      const list: DocPage[] = json.data ?? [];
+      setPages(list);
+      if (list.length > 0) {
+        setSelectedPageId((prev) => (list.some((p) => p.id === prev) ? prev : list[0].id));
+      } else {
+        setSelectedPageId("");
+      }
+    } catch {
+      setErrorMsg("Network error loading pages.");
     }
   }, []);
 

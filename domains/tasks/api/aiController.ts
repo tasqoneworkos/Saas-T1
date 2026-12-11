@@ -1,5 +1,5 @@
 import crypto from "crypto";
-import { requireAuth } from "@/shared/middleware/rbacGuard";
+import { requireRole } from "@/shared/middleware/rbacGuard";
 import { enhanceTaskWithAIUseCase } from "../usecases/enhanceTaskWithAI";
 import { suggestAssigneeUseCase } from "../usecases/suggestAssignee";
 import { generateWeeklySummaryUseCase } from "../usecases/generateWeeklySummary";
@@ -7,13 +7,13 @@ import { UnauthorizedError } from "@/shared/errors/domainErrors";
 
 export class AIController {
   async enhanceTask(body: any) {
-    const auth = await requireAuth();
+    const auth = await requireRole(["admin", "manager", "employee"]);
     const rawText = body?.text || "";
     return await enhanceTaskWithAIUseCase(auth, rawText);
   }
 
   async suggestAssignee(body: any) {
-    const auth = await requireAuth();
+    const auth = await requireRole(["admin", "manager"]);
     const taskTitle = body?.taskTitle || "New Task";
     return await suggestAssigneeUseCase(auth, taskTitle);
   }

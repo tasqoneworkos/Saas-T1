@@ -116,7 +116,6 @@ export function DashboardHeader({
                 ) : crumb.href ? (
                   <Link
                     href={crumb.href}
-                    prefetch={true}
                     className="cursor-pointer rounded-md px-1 py-0.5 text-slate-500 transition-colors hover:bg-slate-100 hover:text-indigo-600 dark:text-slate-400 dark:hover:bg-slate-800 dark:hover:text-indigo-400"
                   >
                     {crumb.label}

@@ -1,5 +1,5 @@
 import { z } from "zod";
-import { requireAuth, requireRole } from "@/shared/middleware/rbacGuard";
+import { assertAllowedRole, requireAuth, requireRole } from "@/shared/middleware/rbacGuard";
 import {
   bulkEditTasksSchema,
   createTaskSchema,
@@ -45,6 +45,7 @@ const toggleWatchSchema = z
 export class TaskController {
   async listTasks(searchParams: URLSearchParams) {
     const auth = await requireAuth();
+    assertAllowedRole(auth, ["admin", "manager", "employee"]);
 
     const filterResult = taskFilterSchema.safeParse({
       status: searchParams.get("status") || undefined,
@@ -72,6 +73,7 @@ export class TaskController {
 
   async getTask(taskId: string) {
     const auth = await requireAuth();
+    assertAllowedRole(auth, ["admin", "manager", "employee"]);
     return await getTaskByIdUseCase(auth, taskId);
   }
 
@@ -90,6 +92,7 @@ export class TaskController {
 
   async updateTask(taskId: string, body: any) {
     const auth = await requireAuth();
+    assertAllowedRole(auth, ["admin", "manager", "employee"]);
 
     const isManagerOrAdmin = auth.role === "admin" || auth.role === "manager";
     let validatedData: any;
@@ -128,6 +131,7 @@ export class TaskController {
 
   async getReassignments(taskId: string) {
     const auth = await requireAuth();
+    assertAllowedRole(auth, ["admin", "manager", "employee"]);
     return await getReassignmentHistoryUseCase(auth, taskId);
   }
 

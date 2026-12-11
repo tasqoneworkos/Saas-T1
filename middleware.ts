@@ -3,6 +3,51 @@ import { NextResponse, type NextRequest } from "next/server";
 
 export type UserRole = "admin" | "manager" | "employee" | "guest";
 
+function decodeBase64Url(input: string): string {
+  const b64 = input.replace(/-/g, "+").replace(/_/g, "/");
+  const pad = b64.length % 4 === 0 ? "" : "=".repeat(4 - (b64.length % 4));
+  return atob(b64 + pad);
+}
+
+/**
+ * Checks whether the Supabase auth cookie holds an access token that is still
+ * fresh (> 90s before expiry), so `/api/v1/*` requests can skip redundant remote
+ * `getUser()` calls in middleware and let route handlers verify the session.
+ */
+function isSessionFreshFromCookies(
+  cookies: Array<{ name: string; value: string }>
+): boolean {
+  try {
+    const authCookies = cookies
+      .filter((c) => /^sb-[^-]+-auth-token(\.\d+)?$/.test(c.name))
+      .sort((a, b) => a.name.localeCompare(b.name));
+    if (authCookies.length === 0) return false;
+
+    const combined = authCookies.map((c) => c.value).join("");
+    const rawJson = combined.startsWith("base64-")
+      ? decodeBase64Url(combined.slice("base64-".length))
+      : decodeURIComponent(combined);
+
+    const parsed = JSON.parse(rawJson) as {
+      expires_at?: number;
+      access_token?: string;
+    };
+
+    let exp = typeof parsed.expires_at === "number" ? parsed.expires_at : 0;
+    if (!exp && typeof parsed.access_token === "string") {
+      const parts = parsed.access_token.split(".");
+      if (parts.length === 3) {
+        const claims = JSON.parse(decodeBase64Url(parts[1])) as { exp?: number };
+        if (typeof claims.exp === "number") exp = claims.exp;
+      }
+    }
+
+    return exp > Math.floor(Date.now() / 1000) + 90;
+  } catch {
+    return false;
+  }
+}
+
 /**
  * Pure evaluation helper for strict 4-way RBAC routing (Admin / Manager / Employee / Guest).
  * Evaluates whether a role is authorized for a target pathname,
@@ -148,14 +193,15 @@ export async function middleware(request: NextRequest) {
     response.headers.set("Cache-Control", "private, no-cache, no-store, must-revalidate");
   }
 
-  const hasAuthCookie = request.cookies
-    .getAll()
-    .some((c) => c.name.startsWith("sb-"));
+  const allCookies = request.cookies.getAll();
+  const hasAuthCookie = allCookies.some((c) => c.name.startsWith("sb-"));
 
   // Skip remote auth checks on public pages and unauthenticated API probes (e.g. /api/v1/health).
-  // Authenticated /api/v1/* requests still refresh expired Supabase cookies cleanly.
-  if (!isProtectedRoute && !(isApiRoute && hasAuthCookie)) {
-    return response;
+  // For authenticated `/api/v1/*` requests, skip redundant remote `getUser()` when the JWT still has >90s left.
+  if (!isProtectedRoute) {
+    if (!isApiRoute || !hasAuthCookie || isSessionFreshFromCookies(allCookies)) {
+      return response;
+    }
   }
 
   const supabaseUrl = process.env.NEXT_PUBLIC_SUPABASE_URL || "";

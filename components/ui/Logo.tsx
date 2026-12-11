@@ -76,7 +76,7 @@ export function Logo({
         alt={altText}
         width={360}
         height={fullSizeConfig.height}
-        style={{ width: "auto" }}
+        style={{ width: "auto", height: "auto" }}
         className={`${fullSizeConfig.className} object-contain transition-all`}
         priority={priority}
       />

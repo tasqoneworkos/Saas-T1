@@ -1,15 +1,22 @@
+import crypto from "crypto";
 import { NextResponse } from "next/server";
 import { createAdminClient } from "@/infrastructure/supabase/supabaseServer";
 import { listR2Objects, deleteR2Object } from "@/infrastructure/storage/r2Storage";
 
 export const runtime = "nodejs";
 
+function verifyBearerSecret(authHeader: string | null, secret: string | undefined): boolean {
+  if (!secret || !authHeader) return false;
+  const expected = `Bearer ${secret}`;
+  const a = crypto.createHash("sha256").update(authHeader).digest();
+  const b = crypto.createHash("sha256").update(expected).digest();
+  return crypto.timingSafeEqual(a, b);
+}
+
 export async function GET(req: Request) {
-  // 1. Verify CRON_SECRET for security
+  // 1. Verify CRON_SECRET with constant-time comparison
   const authHeader = req.headers.get("authorization");
-  const cronSecret = process.env.CRON_SECRET;
-  
-  if (!cronSecret || authHeader !== `Bearer ${cronSecret}`) {
+  if (!verifyBearerSecret(authHeader, process.env.CRON_SECRET)) {
     return new NextResponse("Unauthorized", { status: 401 });
   }
 
@@ -80,6 +87,9 @@ export async function GET(req: Request) {
     });
   } catch (err: any) {
     console.error("Cron clean-orphans error:", err);
-    return NextResponse.json({ error: err.message }, { status: 500 });
+    return NextResponse.json(
+      { error: "Failed to run orphaned storage cleanup." },
+      { status: 500 }
+    );
   }
 }

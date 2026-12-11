@@ -1,157 +1,676 @@
 "use client";
 
-import React, { useCallback, useEffect, useRef, useState } from "react";
-import { Mic, PhoneCall, PhoneOff, Play, ShieldAlert, Video } from "lucide-react";
-import { FeatureDisabledCard } from "@/components/ui/FeatureDisabledCard";
+import React, { useState, useEffect, useCallback, useRef } from "react";
+import {
+  Video,
+  Mic,
+  MicOff,
+  PhoneOff,
+  PhoneCall,
+  Play,
+  ShieldAlert,
+  Lock,
+  Loader2,
+  Square,
+  CheckCircle2,
+  Users,
+} from "lucide-react";
 import { fetchWithSession } from "@/lib/http/authFetch";
+import { createClient } from "@/infrastructure/supabase/supabaseClient";
 
-const UUID_REGEX = /^[0-9a-f]{8}-[0-9a-f]{4}-[1-5][0-9a-f]{3}-[89ab][0-9a-f]{3}-[0-9a-f]{12}$/i;
-
-interface ChannelOption {
-  id: string;
-  name: string;
-}
-
-interface HuddleItem {
+interface Huddle {
   id: string;
   channelId: string | null;
   startedBy: string;
   startedAt: string;
 }
 
-interface ClipItem {
+interface EphemeralClip {
   id: string;
+  senderId: string;
+  channelId: string | null;
+  dmRecipientId: string | null;
   mimeType: string;
-  sizeBytes: number;
   durationSec: number;
-  deletePolicy: string;
   expiresAt: string;
 }
 
-export function HuddlesClipsPanel({ role }: { role: "admin" | "manager" | "employee" }) {
-  const [huddles, setHuddles] = useState<HuddleItem[]>([]);
-  const [clips, setClips] = useState<ClipItem[]>([]);
-  const [flagMsg, setFlagMsg] = useState<string | null>(null);
-  const [errorMsg, setErrorMsg] = useState<string | null>(null);
-  const [statusMsg, setStatusMsg] = useState<string | null>(null);
-  const [consentChecked, setConsentChecked] = useState(false);
+interface ChannelOption {
+  id: string;
+  name: string;
+}
+
+interface MemberOption {
+  id: string;
+  fullName: string;
+  email: string;
+}
+
+interface RemotePeerAudio {
+  peerId: string;
+  stream: MediaStream;
+}
+
+const CONSENT_STORAGE_KEY = "tasq_ephemeral_media_consent_v1";
+
+function pickSupportedRecorderMime(): { recorderMime: string; baseMime: string } {
+  if (typeof MediaRecorder === "undefined") {
+    return { recorderMime: "audio/webm", baseMime: "audio/webm" };
+  }
+  const candidates = [
+    "audio/webm;codecs=opus",
+    "audio/webm",
+    "audio/mp4",
+    "audio/ogg",
+  ];
+  for (const candidate of candidates) {
+    if (
+      typeof MediaRecorder.isTypeSupported === "function" &&
+      MediaRecorder.isTypeSupported(candidate)
+    ) {
+      return {
+        recorderMime: candidate,
+        baseMime: candidate.split(";")[0].trim(),
+      };
+    }
+  }
+  return { recorderMime: "", baseMime: "audio/webm" };
+}
+
+function RemoteAudioTrack({ stream }: { stream: MediaStream }) {
+  const audioRef = useRef<HTMLAudioElement | null>(null);
+  useEffect(() => {
+    const el = audioRef.current;
+    if (el) {
+      el.srcObject = stream;
+      el.play().catch(() => {});
+    }
+  }, [stream]);
+  return <audio ref={audioRef} autoPlay playsInline className="hidden" />;
+}
+
+export function HuddlesClipsPanel({
+  role,
+  channelId,
+}: {
+  role?: "admin" | "manager" | "employee";
+  channelId?: string;
+}) {
+  const [huddles, setHuddles] = useState<Huddle[]>([]);
+  const [clips, setClips] = useState<EphemeralClip[]>([]);
+  const [channels, setChannels] = useState<ChannelOption[]>([]);
+  const [members, setMembers] = useState<MemberOption[]>([]);
+  const [targetType, setTargetType] = useState<"channel" | "dm">("channel");
+  const [targetChannelId, setTargetChannelId] = useState(channelId || "");
+  const [targetDmUserId, setTargetDmUserId] = useState("");
+  const [currentUserId, setCurrentUserId] = useState<string>("");
+  const [currentUserRole, setCurrentUserRole] = useState<string>(role || "");
+  const [currentOrgId, setCurrentOrgId] = useState<string>("");
+
+  const [featureDisabled, setFeatureDisabled] = useState(false);
+  const [isLoading, setIsLoading] = useState(true);
+  const [isRecording, setIsRecording] = useState(false);
+  const [recordSeconds, setRecordSeconds] = useState(0);
+  const [isUploading, setIsUploading] = useState(false);
+  const [isStartingHuddle, setIsStartingHuddle] = useState(false);
+  const [busyHuddleId, setBusyHuddleId] = useState<string | null>(null);
+
+  const [consentAccepted, setConsentAccepted] = useState(false);
+  const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
+  const [playbackMime, setPlaybackMime] = useState<string>("audio/webm");
+  const [playingClipId, setPlayingClipId] = useState<string | null>(null);
+  const [playbackToken, setPlaybackToken] = useState<string | null>(null);
 
   const [activeHuddleId, setActiveHuddleId] = useState<string | null>(null);
-  const [isRecording, setIsRecording] = useState(false);
-  const [targetChannelId, setTargetChannelId] = useState("");
-  const [channels, setChannels] = useState<ChannelOption[]>([]);
-  const [playbackUrl, setPlaybackUrl] = useState<string | null>(null);
-  const [playbackToken, setPlaybackToken] = useState<string | null>(null);
-  const [playingClipId, setPlayingClipId] = useState<string | null>(null);
+  const [isMicMuted, setIsMicMuted] = useState(false);
+  const [remotePeers, setRemotePeers] = useState<RemotePeerAudio[]>([]);
+
+  const [statusMsg, setStatusMsg] = useState<string | null>(null);
+  const [errorMsg, setErrorMsg] = useState<string | null>(null);
 
   const mediaRecorderRef = useRef<MediaRecorder | null>(null);
   const chunksRef = useRef<Blob[]>([]);
   const recordStartedAtRef = useRef<number>(0);
+  const recorderMimeRef = useRef<string>("audio/webm");
+
+  // WebRTC Refs
+  const localPeerIdRef = useRef<string>(
+    typeof crypto !== "undefined" && crypto.randomUUID
+      ? crypto.randomUUID()
+      : `${Date.now()}-${Math.random().toString(36).slice(2)}`
+  );
+  const localStreamRef = useRef<MediaStream | null>(null);
+  const peerConnectionsRef = useRef<Map<string, RTCPeerConnection>>(new Map());
+  const signalChannelRef = useRef<any>(null);
+
+  // Restore saved consent preference
+  useEffect(() => {
+    try {
+      if (localStorage.getItem(CONSENT_STORAGE_KEY) === "1") {
+        setConsentAccepted(true);
+      }
+    } catch {
+      // Ignore storage access errors
+    }
+  }, []);
+
+  const acknowledgeConsent = (accepted: boolean) => {
+    setConsentAccepted(accepted);
+    try {
+      if (accepted) {
+        localStorage.setItem(CONSENT_STORAGE_KEY, "1");
+      } else {
+        localStorage.removeItem(CONSENT_STORAGE_KEY);
+      }
+    } catch {
+      // Ignore
+    }
+  };
+
+  // Timer while recording
+  useEffect(() => {
+    if (!isRecording) {
+      setRecordSeconds(0);
+      return;
+    }
+    const id = setInterval(() => {
+      setRecordSeconds(Math.floor((Date.now() - recordStartedAtRef.current) / 1000));
+    }, 500);
+    return () => clearInterval(id);
+  }, [isRecording]);
+
+  const broadcastSync = useCallback(() => {
+    try {
+      if (typeof BroadcastChannel !== "undefined") {
+        const bc = new BroadcastChannel("tasq_media_sync");
+        bc.postMessage({ type: "MEDIA_UPDATED", ts: Date.now() });
+        bc.close();
+      }
+    } catch {
+      // Ignore
+    }
+  }, []);
+
+  const teardownWebRtc = useCallback(() => {
+    for (const pc of peerConnectionsRef.current.values()) {
+      try {
+        pc.close();
+      } catch {}
+    }
+    peerConnectionsRef.current.clear();
+
+    if (localStreamRef.current) {
+      localStreamRef.current.getTracks().forEach((track) => track.stop());
+      localStreamRef.current = null;
+    }
+
+    if (signalChannelRef.current) {
+      try {
+        signalChannelRef.current.send({
+          type: "broadcast",
+          event: "huddle-signal",
+          payload: {
+            type: "peer-leave",
+            from: localPeerIdRef.current,
+          },
+        });
+        const supabase = createClient();
+        supabase.removeChannel(signalChannelRef.current);
+      } catch {}
+      signalChannelRef.current = null;
+    }
+
+    setRemotePeers([]);
+    setIsMicMuted(false);
+    setActiveHuddleId(null);
+  }, []);
+
+  // Load current user profile + channels + members once on mount
+  useEffect(() => {
+    let mounted = true;
+    (async () => {
+      try {
+        const [meRes, chanRes, memRes] = await Promise.all([
+          fetchWithSession("/api/v1/profile/me", { cache: "no-store" }),
+          fetchWithSession("/api/v1/messaging/channels", { cache: "no-store" }),
+          fetchWithSession("/api/v1/users/members", { cache: "no-store" }),
+        ]);
+
+        if (!mounted) return;
+
+        if (meRes.ok) {
+          const meJson = await meRes.json().catch(() => ({}));
+          if (meJson?.data?.id) setCurrentUserId(meJson.data.id);
+          if (meJson?.data?.role) setCurrentUserRole(meJson.data.role);
+          if (meJson?.data?.orgId) setCurrentOrgId(meJson.data.orgId);
+        }
+
+        let loadedChannels: ChannelOption[] = [];
+        if (chanRes.ok) {
+          const chanJson = await chanRes.json().catch(() => ({}));
+          loadedChannels = Array.isArray(chanJson?.data)
+            ? chanJson.data.map((c: any) => ({ id: c.id, name: c.name }))
+            : [];
+          setChannels(loadedChannels);
+        }
+
+        let loadedMembers: MemberOption[] = [];
+        if (memRes.ok) {
+          const memJson = await memRes.json().catch(() => ({}));
+          loadedMembers = Array.isArray(memJson?.data)
+            ? memJson.data.map((m: any) => ({
+                id: m.id,
+                fullName: m.fullName || m.email || "Teammate",
+                email: m.email || "",
+              }))
+            : [];
+          setMembers(loadedMembers);
+        }
+
+        if (!channelId) {
+          if (loadedChannels.length > 0) {
+            setTargetType("channel");
+            setTargetChannelId(loadedChannels[0].id);
+          } else if (loadedMembers.length > 0) {
+            setTargetType("dm");
+            setTargetDmUserId(loadedMembers[0].id);
+          }
+        }
+      } catch {
+        // Non-fatal metadata fetch errors
+      }
+    })();
+
+    return () => {
+      mounted = false;
+    };
+  }, [channelId]);
 
   const loadData = useCallback(async () => {
     setErrorMsg(null);
-    const [hRes, cRes, chRes] = await Promise.all([
-      fetchWithSession("/api/v1/media/huddles", { cache: "no-store" }),
-      fetchWithSession("/api/v1/media/clips", { cache: "no-store" }),
-      fetchWithSession("/api/v1/chat/channels", { cache: "no-store" }).catch(() => null),
-    ]);
-
-    if (hRes.status === 403 && cRes.status === 403) {
+    const qs =
+      targetType === "channel" && targetChannelId
+        ? `?channelId=${encodeURIComponent(targetChannelId)}`
+        : "";
+    try {
+      const [hRes, cRes] = await Promise.all([
+        fetchWithSession("/api/v1/media/huddles", { cache: "no-store" }),
+        fetchWithSession(`/api/v1/media/clips${qs}`, { cache: "no-store" }),
+      ]);
       const hJson = await hRes.json().catch(() => ({}));
-      setFlagMsg(
-        hJson?.error ||
-          "Ephemeral Huddles & Clips flags (ephemeral_huddles, ephemeral_clips) are disabled for this organization."
-      );
-      return;
-    }
+      const cJson = await cRes.json().catch(() => ({}));
 
-    setFlagMsg(null);
-    if (hRes.ok) {
-      const hj = await hRes.json();
-      setHuddles(hj.data ?? []);
-    }
-    if (cRes.ok) {
-      const cj = await cRes.json();
-      setClips(cj.data ?? []);
-    }
-    if (chRes && chRes.ok) {
-      const chJson = await chRes.json().catch(() => null);
-      const list: ChannelOption[] = (chJson?.data ?? []).map((c: any) => ({
-        id: c.id,
-        name: c.name || "Channel",
-      }));
-      setChannels(list);
-      if (list.length > 0) {
-        setTargetChannelId((prev) => prev || list[0].id);
+      if (hRes.status === 403 && cRes.status === 403) {
+        setFeatureDisabled(true);
+      } else {
+        setFeatureDisabled(false);
+        const activeList: Huddle[] = Array.isArray(hJson.data) ? hJson.data : [];
+        setHuddles(activeList);
+        // If our active huddle disappeared because someone else ended it, tear down WebRTC cleanly
+        if (activeHuddleId && !activeList.some((h) => h.id === activeHuddleId)) {
+          teardownWebRtc();
+          setStatusMsg("Call ended.");
+        }
+        setClips(Array.isArray(cJson.data) ? cJson.data : []);
       }
+    } catch {
+      setErrorMsg("Unable to sync Quick Calls & Clips right now.");
+    } finally {
+      setIsLoading(false);
     }
-  }, []);
+  }, [targetType, targetChannelId, activeHuddleId, teardownWebRtc]);
 
   useEffect(() => {
     loadData();
   }, [loadData]);
 
-  const handleStartHuddle = async () => {
-    if (!consentChecked) {
-      setErrorMsg("Please acknowledge the ephemeral privacy & consent notice before starting a huddle.");
-      return;
+  // Realtime sync across org tabs and members
+  useEffect(() => {
+    let bc: BroadcastChannel | null = null;
+    if (typeof BroadcastChannel !== "undefined") {
+      bc = new BroadcastChannel("tasq_media_sync");
+      bc.onmessage = (ev) => {
+        if (ev.data?.type === "MEDIA_UPDATED") {
+          loadData();
+        }
+      };
     }
-    const trimmedChannel = targetChannelId.trim();
-    if (trimmedChannel && !UUID_REGEX.test(trimmedChannel)) {
-      setErrorMsg("Please select a channel from the list or leave the Channel field blank.");
-      return;
-    }
-    setErrorMsg(null);
-    const res = await fetchWithSession("/api/v1/media/huddles", {
-      method: "POST",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ channelId: trimmedChannel || null }),
+
+    const supabase = createClient();
+    const realtimeChannel = supabase
+      .channel(`media-sync-${currentOrgId || "global"}`)
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "huddles" },
+        () => {
+          loadData();
+        }
+      )
+      .on(
+        "postgres_changes",
+        { event: "*", schema: "public", table: "ephemeral_media" },
+        () => {
+          loadData();
+        }
+      )
+      .subscribe();
+
+    return () => {
+      if (bc) bc.close();
+      supabase.removeChannel(realtimeChannel);
+    };
+  }, [currentOrgId, loadData]);
+
+  // Cleanup WebRTC and MediaRecorder on unmount
+  useEffect(() => {
+    return () => {
+      teardownWebRtc();
+      if (mediaRecorderRef.current && mediaRecorderRef.current.state === "recording") {
+        try {
+          mediaRecorderRef.current.stop();
+        } catch {}
+      }
+    };
+  }, [teardownWebRtc]);
+
+  const startWebRtcSession = useCallback(
+    async (huddleId: string) => {
+      teardownWebRtc();
+      setActiveHuddleId(huddleId);
+
+      // Try capturing microphone; degrade cleanly to listen-only if mic denied or headless
+      let localStream: MediaStream | null = null;
+      if (
+        typeof navigator !== "undefined" &&
+        navigator.mediaDevices &&
+        typeof navigator.mediaDevices.getUserMedia === "function"
+      ) {
+        try {
+          localStream = await navigator.mediaDevices.getUserMedia({ audio: true });
+          localStreamRef.current = localStream;
+        } catch {
+          setStatusMsg("Joined call in listen-only mode (microphone unavailable or denied).");
+        }
+      }
+
+      if (typeof RTCPeerConnection === "undefined") {
+        return;
+      }
+
+      const supabase = createClient();
+      const myPeerId = localPeerIdRef.current;
+
+      const createPeerConnection = (remotePeerId: string): RTCPeerConnection => {
+        const existing = peerConnectionsRef.current.get(remotePeerId);
+        if (existing) return existing;
+
+        const pc = new RTCPeerConnection({
+          iceServers: [
+            { urls: "stun:stun.l.google.com:19302" },
+            { urls: "stun:stun1.l.google.com:19302" },
+          ],
+        });
+
+        if (localStream) {
+          localStream.getTracks().forEach((track) => {
+            pc.addTrack(track, localStream!);
+          });
+        }
+
+        pc.onicecandidate = (event) => {
+          if (event.candidate && signalChannelRef.current) {
+            signalChannelRef.current.send({
+              type: "broadcast",
+              event: "huddle-signal",
+              payload: {
+                type: "ice",
+                from: myPeerId,
+                to: remotePeerId,
+                candidate: event.candidate,
+              },
+            });
+          }
+        };
+
+        pc.ontrack = (event) => {
+          const [remoteStream] = event.streams;
+          if (!remoteStream) return;
+          setRemotePeers((prev) => {
+            if (prev.some((p) => p.peerId === remotePeerId)) return prev;
+            return [...prev, { peerId: remotePeerId, stream: remoteStream }];
+          });
+        };
+
+        pc.onconnectionstatechange = () => {
+          if (
+            pc.connectionState === "failed" ||
+            pc.connectionState === "closed" ||
+            pc.connectionState === "disconnected"
+          ) {
+            setRemotePeers((prev) => prev.filter((p) => p.peerId !== remotePeerId));
+          }
+        };
+
+        peerConnectionsRef.current.set(remotePeerId, pc);
+        return pc;
+      };
+
+      const channel = supabase.channel(`huddle:${huddleId}`, {
+        config: { broadcast: { self: false } },
+      });
+
+      channel.on("broadcast", { event: "huddle-signal" }, async ({ payload }) => {
+        if (!payload || payload.from === myPeerId) return;
+        if (payload.to && payload.to !== myPeerId) return;
+
+        try {
+          if (payload.type === "peer-join") {
+            const pc = createPeerConnection(payload.from);
+            const offer = await pc.createOffer({ offerToReceiveAudio: true });
+            await pc.setLocalDescription(offer);
+            channel.send({
+              type: "broadcast",
+              event: "huddle-signal",
+              payload: {
+                type: "offer",
+                from: myPeerId,
+                to: payload.from,
+                sdp: offer,
+              },
+            });
+          } else if (payload.type === "offer") {
+            const pc = createPeerConnection(payload.from);
+            await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+            const answer = await pc.createAnswer();
+            await pc.setLocalDescription(answer);
+            channel.send({
+              type: "broadcast",
+              event: "huddle-signal",
+              payload: {
+                type: "answer",
+                from: myPeerId,
+                to: payload.from,
+                sdp: answer,
+              },
+            });
+          } else if (payload.type === "answer") {
+            const pc = peerConnectionsRef.current.get(payload.from);
+            if (pc && pc.signalingState !== "stable") {
+              await pc.setRemoteDescription(new RTCSessionDescription(payload.sdp));
+            }
+          } else if (payload.type === "ice" && payload.candidate) {
+            const pc = peerConnectionsRef.current.get(payload.from);
+            if (pc) {
+              await pc.addIceCandidate(new RTCIceCandidate(payload.candidate));
+            }
+          } else if (payload.type === "peer-leave") {
+            const pc = peerConnectionsRef.current.get(payload.from);
+            if (pc) {
+              pc.close();
+              peerConnectionsRef.current.delete(payload.from);
+            }
+            setRemotePeers((prev) => prev.filter((p) => p.peerId !== payload.from));
+          }
+        } catch {
+          // Ignore transient signaling race conditions
+        }
+      });
+
+      signalChannelRef.current = channel;
+      channel.subscribe((status) => {
+        if (status === "SUBSCRIBED") {
+          channel.send({
+            type: "broadcast",
+            event: "huddle-signal",
+            payload: { type: "peer-join", from: myPeerId },
+          });
+        }
+      });
+    },
+    [teardownWebRtc]
+  );
+
+  const toggleMute = () => {
+    if (!localStreamRef.current) return;
+    const nextMuted = !isMicMuted;
+    localStreamRef.current.getAudioTracks().forEach((track) => {
+      track.enabled = !nextMuted;
     });
-    const json = await res.json();
-    if (!res.ok) {
-      setErrorMsg(json?.error || "Failed to start huddle.");
+    setIsMicMuted(nextMuted);
+  };
+
+  const handleStartHuddle = async () => {
+    setErrorMsg(null);
+    setStatusMsg(null);
+    if (!consentAccepted) {
+      setErrorMsg("Please tick the Ephemeral Media consent box below first.");
       return;
     }
-    setActiveHuddleId(json.data.id);
-    setStatusMsg("Live P2P huddle started (zero server recording).");
-    await loadData();
+    const chosenChannel =
+      targetType === "channel" && targetChannelId.trim().length > 0
+        ? targetChannelId.trim()
+        : null;
+
+    setIsStartingHuddle(true);
+    try {
+      const res = await fetchWithSession("/api/v1/media/huddles", {
+        method: "POST",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ channelId: chosenChannel }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(json?.error || "Failed to start huddle.");
+        return;
+      }
+      setStatusMsg("Live P2P Quick Call started. Share with teammates to connect.");
+      if (json.data?.id) {
+        await startWebRtcSession(json.data.id);
+      }
+      broadcastSync();
+      await loadData();
+    } catch {
+      setErrorMsg("Network error while starting Quick Call.");
+    } finally {
+      setIsStartingHuddle(false);
+    }
   };
 
   const handleHuddleAction = async (huddleId: string, action: "join" | "leave" | "end") => {
-    const res = await fetchWithSession("/api/v1/media/huddles", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ huddleId, action }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      setErrorMsg(json?.error || `Failed to ${action} huddle.`);
+    setErrorMsg(null);
+    setStatusMsg(null);
+    if (action === "join" && !consentAccepted) {
+      setErrorMsg("Please tick the Ephemeral Media consent box first.");
       return;
     }
-    if (action === "join") setActiveHuddleId(huddleId);
-    if (action === "leave" || action === "end") setActiveHuddleId(null);
-    setStatusMsg(`Huddle ${action}ed.`);
-    await loadData();
+
+    setBusyHuddleId(huddleId);
+    try {
+      const res = await fetchWithSession("/api/v1/media/huddles", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ huddleId, action }),
+      });
+      const json = await res.json().catch(() => ({}));
+
+      if (!res.ok) {
+        const message: string = json?.error || `Failed to ${action} huddle.`;
+        // Remove stale huddle immediately if it already ended
+        if (res.status === 400 || res.status === 404 || message.toLowerCase().includes("ended")) {
+          setHuddles((prev) => prev.filter((h) => h.id !== huddleId));
+          if (activeHuddleId === huddleId) {
+            teardownWebRtc();
+          }
+          broadcastSync();
+          await loadData();
+        }
+        setErrorMsg(message);
+        return;
+      }
+
+      if (action === "join") {
+        setStatusMsg("Connected to P2P audio call.");
+        await startWebRtcSession(huddleId);
+      } else {
+        if (activeHuddleId === huddleId) {
+          teardownWebRtc();
+        }
+        if (action === "end") {
+          setHuddles((prev) => prev.filter((h) => h.id !== huddleId));
+          setStatusMsg("Quick Call ended for everyone.");
+        } else {
+          setStatusMsg("You left the Quick Call.");
+        }
+      }
+
+      broadcastSync();
+      await loadData();
+    } catch {
+      setErrorMsg("Network error communicating with Quick Calls server.");
+    } finally {
+      setBusyHuddleId(null);
+    }
   };
 
   const handleStartRecording = async () => {
-    if (!consentChecked) {
-      setErrorMsg("Acknowledge the ephemeral media notice before recording.");
+    setErrorMsg(null);
+    setStatusMsg(null);
+    if (!consentAccepted) {
+      setErrorMsg("Please tick the Ephemeral Media consent box first.");
       return;
     }
-    const trimmedChannel = targetChannelId.trim();
-    if (!trimmedChannel || !UUID_REGEX.test(trimmedChannel)) {
+
+    const chosenChannelId =
+      targetType === "channel" && targetChannelId.trim() ? targetChannelId.trim() : null;
+    const chosenDmId =
+      targetType === "dm" && targetDmUserId.trim() ? targetDmUserId.trim() : null;
+
+    if (!chosenChannelId && !chosenDmId) {
       setErrorMsg(
-        channels.length > 0
-          ? "Please select a channel before recording a voice clip."
-          : "Create a Team Chat channel first (or enter a valid Channel ID) to send a voice clip."
+        "Please pick a Channel or Teammate first (or create a channel in Team Chat)."
       );
       return;
     }
-    setErrorMsg(null);
+
+    if (
+      typeof navigator === "undefined" ||
+      !navigator.mediaDevices ||
+      typeof navigator.mediaDevices.getUserMedia !== "function" ||
+      typeof MediaRecorder === "undefined"
+    ) {
+      setErrorMsg("Voice recording is not supported in this browser.");
+      return;
+    }
+
     try {
       const stream = await navigator.mediaDevices.getUserMedia({ audio: true });
-      const recorder = new MediaRecorder(stream, { mimeType: "audio/webm" });
+      const { recorderMime, baseMime } = pickSupportedRecorderMime();
+      recorderMimeRef.current = baseMime;
+
+      const recorder = recorderMime
+        ? new MediaRecorder(stream, { mimeType: recorderMime })
+        : new MediaRecorder(stream);
+
       chunksRef.current = [];
       recordStartedAtRef.current = Date.now();
       recorder.ondataavailable = (ev) => {
@@ -159,37 +678,64 @@ export function HuddlesClipsPanel({ role }: { role: "admin" | "manager" | "emplo
       };
       recorder.onstop = async () => {
         stream.getTracks().forEach((t) => t.stop());
-        const blob = new Blob(chunksRef.current, { type: "audio/webm" });
+        const mime = recorderMimeRef.current || "audio/webm";
+        const blob = new Blob(chunksRef.current, { type: mime });
+        if (blob.size < 100) {
+          setErrorMsg("Recording was empty. Please speak into your microphone and try again.");
+          return;
+        }
         const durationSec = Math.max(
           1,
           Math.round((Date.now() - recordStartedAtRef.current) / 1000)
         );
-        const res = await fetchWithSession("/api/v1/media/clips", {
-          method: "POST",
-          headers: { "Content-Type": "application/json" },
-          body: JSON.stringify({
-            channelId: trimmedChannel,
-            mimeType: "audio/webm",
-            sizeBytes: Math.max(1, blob.size),
-            durationSec,
-            deletePolicy: "all_played_or_ttl",
-            ttlHours: 24,
-          }),
-        });
-        const json = await res.json();
-        if (!res.ok) {
-          setErrorMsg(json?.error || "Failed to initialize clip upload.");
-          return;
-        }
-        if (json.data?.uploadUrl) {
-          await fetch(json.data.uploadUrl, {
+
+        setIsUploading(true);
+        try {
+          const res = await fetchWithSession("/api/v1/media/clips", {
+            method: "POST",
+            headers: { "Content-Type": "application/json" },
+            body: JSON.stringify({
+              channelId: chosenChannelId,
+              dmRecipientId: chosenDmId,
+              mimeType: mime,
+              sizeBytes: Math.max(1, blob.size),
+              durationSec,
+              deletePolicy: "all_played_or_ttl",
+              ttlHours: 24,
+            }),
+          });
+          const json = await res.json().catch(() => ({}));
+          if (!res.ok) {
+            setErrorMsg(json?.error || "Failed to initialize clip upload.");
+            return;
+          }
+          if (!json.data?.uploadUrl) {
+            setErrorMsg("Storage upload URL missing from server response.");
+            return;
+          }
+
+          const uploadRes = await fetch(json.data.uploadUrl, {
             method: "PUT",
-            headers: { "Content-Type": "audio/webm" },
+            headers: { "Content-Type": mime },
             body: blob,
           });
+          if (!uploadRes.ok) {
+            setErrorMsg(
+              `Clip upload to storage failed (HTTP ${uploadRes.status}). Please retry.`
+            );
+            return;
+          }
+
+          setStatusMsg(
+            "Ephemeral clip uploaded. It will auto-delete after recipients play or TTL expires."
+          );
+          broadcastSync();
+          await loadData();
+        } catch {
+          setErrorMsg("Failed to upload voice clip.");
+        } finally {
+          setIsUploading(false);
         }
-        setStatusMsg("Ephemeral clip uploaded. It will auto-delete after all recipients play or TTL expires.");
-        await loadData();
       };
       mediaRecorderRef.current = recorder;
       recorder.start();
@@ -204,115 +750,225 @@ export function HuddlesClipsPanel({ role }: { role: "admin" | "manager" | "emplo
     setIsRecording(false);
   };
 
-  const handlePlayClip = async (clipId: string) => {
+  const handlePlayClip = async (clip: EphemeralClip) => {
     setErrorMsg(null);
-    const res = await fetch(`/api/v1/media/clips?playClipId=${encodeURIComponent(clipId)}`, {
-      cache: "no-store",
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      setErrorMsg(json?.error || "Clip expired or unavailable.");
-      await loadData();
-      return;
+    setStatusMsg(null);
+    try {
+      const res = await fetchWithSession(
+        `/api/v1/media/clips?playClipId=${encodeURIComponent(clip.id)}`,
+        { cache: "no-store" }
+      );
+      const json = await res.json().catch(() => ({}));
+      if (!res.ok) {
+        setErrorMsg(json?.error || "Clip expired or unavailable.");
+        await loadData();
+        return;
+      }
+      setPlayingClipId(clip.id);
+      setPlaybackMime(clip.mimeType || "audio/webm");
+      setPlaybackUrl(json.data.playbackUrl);
+      setPlaybackToken(json.data.playbackToken);
+    } catch {
+      setErrorMsg("Failed to fetch clip playback stream.");
     }
-    setPlayingClipId(clipId);
-    setPlaybackUrl(json.data.playbackUrl);
-    setPlaybackToken(json.data.playbackToken);
   };
 
   const handlePlaybackEnded = async () => {
     if (!playingClipId || !playbackToken) return;
-    await fetch("/api/v1/media/clips", {
-      method: "PATCH",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({ clipId: playingClipId, playbackToken }),
-    });
-    setPlaybackUrl(null);
-    setPlaybackToken(null);
-    setPlayingClipId(null);
-    setStatusMsg("Playback completed; auto-delete rules evaluated.");
-    await loadData();
+    try {
+      const res = await fetchWithSession("/api/v1/media/clips", {
+        method: "PATCH",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({ clipId: playingClipId, playbackToken }),
+      });
+      const json = await res.json().catch(() => ({}));
+      if (json?.data?.deleted) {
+        setStatusMsg("Playback complete — clip auto-deleted from server.");
+      } else {
+        setStatusMsg("Playback recorded.");
+      }
+    } catch {
+      // Ignore cleanup error
+    } finally {
+      setPlaybackUrl(null);
+      setPlayingClipId(null);
+      setPlaybackToken(null);
+      broadcastSync();
+      await loadData();
+    }
   };
 
-  if (flagMsg) {
+  if (featureDisabled) {
     return (
-      <FeatureDisabledCard
-        title="Quick Calls is turned off"
-        flagKey="ephemeral_huddles"
-        secondaryFlagKey="ephemeral_clips"
-        canEnable={role === "admin"}
-        onEnabled={loadData}
-        icon={<Video className="h-6 w-6 text-amber-500" />}
-      />
+      <div className="rounded-2xl border border-amber-500/30 bg-amber-500/10 p-6 text-amber-200">
+        <div className="flex items-center gap-2 font-semibold">
+          <Lock className="h-4 w-4" />
+          Quick Calls & Clips is turned off
+        </div>
+        <p className="mt-1 text-xs opacity-80">
+          Turn on `ephemeral_huddles` and `ephemeral_clips` in Company Settings to use live calls and voice clips.
+        </p>
+      </div>
     );
   }
 
+  const canEndHuddle = (h: Huddle) =>
+    h.startedBy === currentUserId ||
+    currentUserRole === "admin" ||
+    currentUserRole === "manager";
+
   return (
-    <div className="space-y-4">
-      <div className="rounded-2xl border border-slate-800 bg-slate-900/70 p-4">
-        <div className="flex flex-wrap items-center justify-between gap-3">
-          <div className="flex items-center gap-3">
-            <Video className="h-6 w-6 text-indigo-400" />
-            <div>
-              <h1 className="text-xl font-bold text-white">Live Huddles & Ephemeral Clips</h1>
-              <p className="text-xs text-slate-400">
-                P2P WebRTC huddles (zero server recording, zero AI) & auto-deleting R2 clips ({role})
-              </p>
-            </div>
-          </div>
-          {activeHuddleId && (
-            <span className="rounded-full bg-emerald-500/20 px-3 py-1 text-xs font-medium text-emerald-300">
-              In Huddle: {activeHuddleId.slice(0, 8)}
-            </span>
-          )}
+    <div className="space-y-6">
+      {/* Hidden Remote Peer Audio Streams */}
+      {remotePeers.map((peer) => (
+        <RemoteAudioTrack key={peer.peerId} stream={peer.stream} />
+      ))}
+
+      <div className="flex flex-wrap items-center justify-between gap-3">
+        <div>
+          <h1 className="flex items-center gap-2 text-xl font-bold text-slate-900 dark:text-white">
+            <Video className="h-5 w-5 text-indigo-500" />
+            Quick Calls & Ephemeral Clips
+          </h1>
+          <p className="text-xs text-slate-500 dark:text-slate-400">
+            Live WebRTC audio huddles (zero server recording, zero AI) & auto-deleting voice clips.
+          </p>
         </div>
 
-        <label className="mt-3 flex items-start gap-2 rounded-xl border border-amber-500/30 bg-amber-500/10 p-3 text-xs text-amber-200">
-          <input
-            type="checkbox"
-            checked={consentChecked}
-            onChange={(e) => setConsentChecked(e.target.checked)}
-            className="mt-0.5"
-          />
-          <span>
-            <ShieldAlert className="mr-1 inline h-3.5 w-3.5 text-amber-400" />
-            <strong>Consent & Ephemeral Boundary:</strong> Huddles are live P2P only (never recorded or transcribed). Clips auto-delete from TASQ-ONE servers after playback or TTL expiry, but recipients control their own screens/devices.
-          </span>
-        </label>
+        <button
+          type="button"
+          onClick={handleStartHuddle}
+          disabled={isStartingHuddle}
+          className="inline-flex items-center gap-2 rounded-xl bg-indigo-600 px-4 py-2 text-xs font-semibold text-white transition hover:bg-indigo-500 disabled:opacity-60"
+        >
+          {isStartingHuddle ? (
+            <Loader2 className="h-3.5 w-3.5 animate-spin" />
+          ) : (
+            <PhoneCall className="h-3.5 w-3.5" />
+          )}
+          Start Quick Call
+        </button>
       </div>
 
+      {/* Persistent Consent Notice */}
+      <label className="flex cursor-pointer items-start gap-2.5 rounded-xl border border-amber-500/20 bg-amber-500/10 px-4 py-2.5 text-xs text-amber-800 dark:text-amber-200">
+        <input
+          type="checkbox"
+          checked={consentAccepted}
+          onChange={(e) => acknowledgeConsent(e.target.checked)}
+          className="mt-0.5 rounded border-amber-400"
+        />
+        <span className="flex items-start gap-1.5">
+          <ShieldAlert className="mt-0.5 h-3.5 w-3.5 shrink-0 text-amber-500" />
+          <span>
+            <strong>Privacy Notice:</strong> Quick Calls use peer-to-peer WebRTC (never recorded or transcribed). Clips auto-delete after playback or TTL expiry.
+          </span>
+        </span>
+      </label>
+
       {errorMsg && (
-        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-4 py-2 text-xs text-rose-300">
+        <div className="rounded-xl border border-rose-500/30 bg-rose-500/10 px-3 py-2 text-xs font-medium text-rose-600 dark:text-rose-300">
           {errorMsg}
         </div>
       )}
       {statusMsg && (
-        <div className="rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-4 py-2 text-xs text-emerald-300">
+        <div className="flex items-center gap-2 rounded-xl border border-emerald-500/30 bg-emerald-500/10 px-3 py-2 text-xs font-medium text-emerald-700 dark:text-emerald-300">
+          <CheckCircle2 className="h-3.5 w-3.5 shrink-0" />
           {statusMsg}
         </div>
       )}
 
-      <div className="grid grid-cols-1 gap-4 lg:grid-cols-2">
-        {/* Huddles */}
-        <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Active Huddles ({huddles.length})</h2>
+      {/* Active Call Control Bar */}
+      {activeHuddleId && (
+        <div className="flex flex-wrap items-center justify-between gap-3 rounded-2xl border border-emerald-500/40 bg-emerald-500/10 p-4">
+          <div className="flex items-center gap-3">
+            <span className="relative flex h-2.5 w-2.5">
+              <span className="absolute inline-flex h-full w-full animate-ping rounded-full bg-emerald-400 opacity-75" />
+              <span className="relative inline-flex h-2.5 w-2.5 rounded-full bg-emerald-500" />
+            </span>
+            <div>
+              <p className="text-xs font-bold text-emerald-800 dark:text-emerald-200">
+                Connected to Quick Call ({activeHuddleId.slice(0, 8)})
+              </p>
+              <p className="flex items-center gap-1 text-[11px] text-emerald-700/80 dark:text-emerald-300/80">
+                <Users className="h-3 w-3" />
+                {remotePeers.length + 1} active participant{remotePeers.length === 0 ? "" : "s"} in audio mesh
+              </p>
+            </div>
+          </div>
+
+          <div className="flex items-center gap-2">
             <button
               type="button"
-              onClick={handleStartHuddle}
-              className="flex items-center gap-1.5 rounded-lg bg-indigo-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-indigo-500"
+              onClick={toggleMute}
+              className={`inline-flex items-center gap-1.5 rounded-xl px-3 py-1.5 text-xs font-semibold text-white transition ${
+                isMicMuted ? "bg-amber-600 hover:bg-amber-500" : "bg-slate-700 hover:bg-slate-600"
+              }`}
             >
-              <PhoneCall className="h-3.5 w-3.5" />
-              Start Huddle
+              {isMicMuted ? <MicOff className="h-3.5 w-3.5" /> : <Mic className="h-3.5 w-3.5" />}
+              {isMicMuted ? "Unmute" : "Mute"}
+            </button>
+            <button
+              type="button"
+              onClick={() => handleHuddleAction(activeHuddleId, "leave")}
+              disabled={busyHuddleId === activeHuddleId}
+              className="inline-flex items-center gap-1.5 rounded-xl bg-slate-800 px-3 py-1.5 text-xs font-semibold text-white hover:bg-slate-700 disabled:opacity-60"
+            >
+              Leave
+            </button>
+            {huddles.find((h) => h.id === activeHuddleId && canEndHuddle(h)) && (
+              <button
+                type="button"
+                onClick={() => handleHuddleAction(activeHuddleId, "end")}
+                disabled={busyHuddleId === activeHuddleId}
+                className="inline-flex items-center gap-1.5 rounded-xl bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500 disabled:opacity-60"
+              >
+                <PhoneOff className="h-3.5 w-3.5" />
+                End Call
+              </button>
+            )}
+          </div>
+        </div>
+      )}
+
+      {/* Target Destination Picker */}
+      {!channelId && (
+        <div className="flex flex-wrap items-center gap-2 rounded-2xl border border-slate-200 bg-white p-3 dark:border-slate-800 dark:bg-slate-900/60">
+          <span className="text-xs font-semibold text-slate-600 dark:text-slate-300">
+            Target Scope:
+          </span>
+          <div className="flex rounded-lg border border-slate-200 p-0.5 text-xs dark:border-slate-700">
+            <button
+              type="button"
+              onClick={() => setTargetType("channel")}
+              className={`rounded-md px-2.5 py-1 font-medium ${
+                targetType === "channel"
+                  ? "bg-indigo-600 text-white"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              Channel
+            </button>
+            <button
+              type="button"
+              onClick={() => setTargetType("dm")}
+              className={`rounded-md px-2.5 py-1 font-medium ${
+                targetType === "dm"
+                  ? "bg-indigo-600 text-white"
+                  : "text-slate-600 dark:text-slate-300"
+              }`}
+            >
+              Direct Teammate
             </button>
           </div>
-          {channels.length > 0 ? (
+
+          {targetType === "channel" ? (
             <select
               value={targetChannelId}
               onChange={(e) => setTargetChannelId(e.target.value)}
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
+              className="min-w-[220px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
             >
-              <option value="">General Call (no channel)</option>
+              <option value="">Org-wide Quick Call (no specific channel)</option>
               {channels.map((ch) => (
                 <option key={ch.id} value={ch.id}>
                   #{ch.name}
@@ -320,105 +976,181 @@ export function HuddlesClipsPanel({ role }: { role: "admin" | "manager" | "emplo
               ))}
             </select>
           ) : (
-            <input
-              value={targetChannelId}
-              onChange={(e) => setTargetChannelId(e.target.value)}
-              placeholder="Optional Channel ID (create a channel in Team Chat for voice clips)"
-              className="w-full rounded-lg border border-slate-700 bg-slate-950 px-3 py-1.5 text-xs text-white"
-            />
+            <select
+              value={targetDmUserId}
+              onChange={(e) => setTargetDmUserId(e.target.value)}
+              className="min-w-[220px] flex-1 rounded-lg border border-slate-200 bg-slate-50 px-3 py-1.5 text-xs text-slate-900 dark:border-slate-700 dark:bg-slate-950 dark:text-white"
+            >
+              <option value="">Select teammate for direct voice clip...</option>
+              {members
+                .filter((m) => m.id !== currentUserId)
+                .map((m) => (
+                  <option key={m.id} value={m.id}>
+                    {m.fullName} {m.email ? `(${m.email})` : ""}
+                  </option>
+                ))}
+            </select>
           )}
-          <div className="space-y-2">
-            {huddles.map((h) => (
-              <div
-                key={h.id}
-                className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs"
-              >
-                <div>
-                  <p className="font-semibold text-white">Huddle {h.id.slice(0, 8)}</p>
-                  <p className="text-[11px] text-slate-400">Started {new Date(h.startedAt).toLocaleTimeString()}</p>
-                </div>
-                <div className="flex gap-1.5">
-                  <button
-                    type="button"
-                    onClick={() => handleHuddleAction(h.id, "join")}
-                    className="rounded-lg bg-emerald-600 px-2.5 py-1 text-white"
+        </div>
+      )}
+
+      <div className="grid grid-cols-1 gap-6 lg:grid-cols-2">
+        {/* Active Huddles */}
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/60">
+          <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+            Active Quick Calls ({huddles.length})
+          </h2>
+
+          {isLoading ? (
+            <div className="flex items-center gap-2 py-4 text-xs text-slate-400">
+              <Loader2 className="h-4 w-4 animate-spin" /> Loading active calls...
+            </div>
+          ) : (
+            <div className="space-y-2">
+              {huddles.map((h) => {
+                const isJoined = activeHuddleId === h.id;
+                const isBusy = busyHuddleId === h.id;
+                return (
+                  <div
+                    key={h.id}
+                    className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/70"
                   >
-                    Join
-                  </button>
-                  <button
-                    type="button"
-                    onClick={() => handleHuddleAction(h.id, "end")}
-                    className="flex items-center gap-1 rounded-lg bg-rose-600/80 px-2.5 py-1 text-white"
-                  >
-                    <PhoneOff className="h-3 w-3" />
-                    End
-                  </button>
-                </div>
-              </div>
-            ))}
-            {huddles.length === 0 && <p className="text-xs text-slate-500">No active huddles.</p>}
-          </div>
+                    <div>
+                      <p className="font-semibold text-slate-900 dark:text-white">
+                        Quick Call {h.id.slice(0, 8)}
+                      </p>
+                      <p className="text-[11px] text-slate-500 dark:text-slate-400">
+                        Started {new Date(h.startedAt).toLocaleTimeString()}
+                      </p>
+                    </div>
+                    <div className="flex items-center gap-1.5">
+                      {!isJoined ? (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleHuddleAction(h.id, "join")}
+                          className="rounded-lg bg-emerald-600 px-2.5 py-1 font-medium text-white hover:bg-emerald-500 disabled:opacity-60"
+                        >
+                          {isBusy ? "..." : "Join"}
+                        </button>
+                      ) : (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleHuddleAction(h.id, "leave")}
+                          className="rounded-lg bg-slate-700 px-2.5 py-1 font-medium text-white hover:bg-slate-600 disabled:opacity-60"
+                        >
+                          Leave
+                        </button>
+                      )}
+                      {canEndHuddle(h) && (
+                        <button
+                          type="button"
+                          disabled={isBusy}
+                          onClick={() => handleHuddleAction(h.id, "end")}
+                          className="flex items-center gap-1 rounded-lg bg-rose-600/90 px-2.5 py-1 font-medium text-white hover:bg-rose-500 disabled:opacity-60"
+                        >
+                          <PhoneOff className="h-3 w-3" />
+                          End
+                        </button>
+                      )}
+                    </div>
+                  </div>
+                );
+              })}
+              {huddles.length === 0 && (
+                <p className="text-xs text-slate-500">No active calls right now.</p>
+              )}
+            </div>
+          )}
         </div>
 
         {/* Ephemeral Clips */}
-        <div className="space-y-3 rounded-2xl border border-slate-800 bg-slate-900/60 p-4">
-          <div className="flex items-center justify-between">
-            <h2 className="text-sm font-semibold text-white">Ephemeral Voice/Video Clips ({clips.length})</h2>
+        <div className="space-y-3 rounded-2xl border border-slate-200 bg-white p-4 dark:border-slate-800 dark:bg-slate-900/60">
+          <div className="flex items-center justify-between gap-2">
+            <h2 className="text-sm font-semibold text-slate-900 dark:text-white">
+              Ephemeral Voice Clips ({clips.length})
+            </h2>
             {!isRecording ? (
               <button
                 type="button"
                 onClick={handleStartRecording}
-                className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white"
+                disabled={isUploading}
+                className="flex items-center gap-1.5 rounded-lg bg-emerald-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-emerald-500 disabled:opacity-60"
               >
-                <Mic className="h-3.5 w-3.5" />
-                Record Voice Clip
+                {isUploading ? (
+                  <Loader2 className="h-3.5 w-3.5 animate-spin" />
+                ) : (
+                  <Mic className="h-3.5 w-3.5" />
+                )}
+                {isUploading ? "Uploading..." : "Record Voice Clip"}
               </button>
             ) : (
               <button
                 type="button"
                 onClick={handleStopRecording}
-                className="rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white"
+                className="flex items-center gap-1.5 rounded-lg bg-rose-600 px-3 py-1.5 text-xs font-semibold text-white hover:bg-rose-500"
               >
-                Stop & Upload
+                <Square className="h-3 w-3 fill-current" />
+                Stop & Send ({recordSeconds}s)
               </button>
             )}
           </div>
 
-          {playbackUrl && (
-            <audio
-              controls
-              autoPlay
-              src={playbackUrl}
-              onEnded={handlePlaybackEnded}
-              className="w-full"
-            />
-          )}
+          {playbackUrl &&
+            (playbackMime.startsWith("video/") ? (
+              <video
+                controls
+                autoPlay
+                src={playbackUrl}
+                onEnded={handlePlaybackEnded}
+                onError={() => {
+                  setErrorMsg("Unable to play video clip in this browser.");
+                  setPlaybackUrl(null);
+                }}
+                className="w-full rounded-xl"
+              />
+            ) : (
+              <audio
+                controls
+                autoPlay
+                src={playbackUrl}
+                onEnded={handlePlaybackEnded}
+                onError={() => {
+                  setErrorMsg("Unable to play audio clip in this browser.");
+                  setPlaybackUrl(null);
+                }}
+                className="w-full"
+              />
+            ))}
 
           <div className="space-y-2">
             {clips.map((c) => (
               <div
                 key={c.id}
-                className="flex items-center justify-between rounded-xl border border-slate-800 bg-slate-950/70 p-3 text-xs"
+                className="flex items-center justify-between rounded-xl border border-slate-200 bg-slate-50 p-3 text-xs dark:border-slate-800 dark:bg-slate-950/70"
               >
                 <div>
-                  <p className="font-semibold text-white">
+                  <p className="font-semibold text-slate-900 dark:text-white">
                     {c.mimeType} • {c.durationSec}s
                   </p>
-                  <p className="text-[11px] text-slate-400">
+                  <p className="text-[11px] text-slate-500 dark:text-slate-400">
                     Expires {new Date(c.expiresAt).toLocaleString()}
                   </p>
                 </div>
                 <button
                   type="button"
-                  onClick={() => handlePlayClip(c.id)}
-                  className="flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 text-white"
+                  onClick={() => handlePlayClip(c)}
+                  className="flex items-center gap-1 rounded-lg bg-indigo-600 px-2.5 py-1 font-medium text-white hover:bg-indigo-500"
                 >
                   <Play className="h-3 w-3" />
                   Play
                 </button>
               </div>
             ))}
-            {clips.length === 0 && <p className="text-xs text-slate-500">No active ephemeral clips.</p>}
+            {clips.length === 0 && (
+              <p className="text-xs text-slate-500">No active ephemeral clips.</p>
+            )}
           </div>
         </div>
       </div>

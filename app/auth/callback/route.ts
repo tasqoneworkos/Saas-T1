@@ -6,20 +6,29 @@ export async function GET(request: Request) {
   const code = searchParams.get("code");
   const next = searchParams.get("next") || "/admin/dashboard";
 
-  const forwardedHost =
-    request.headers.get("x-forwarded-host") || request.headers.get("host");
-  const forwardedProto = request.headers.get("x-forwarded-proto") || "https";
+  const requestOrigin = new URL(request.url).origin;
   const defaultAppUrl =
     process.env.NEXT_PUBLIC_APP_URL || "https://saas-t1.tasqoneworkos.workers.dev";
 
   let safeOrigin = defaultAppUrl;
-  if (
-    forwardedHost &&
-    !forwardedHost.includes("0.0.0.0") &&
-    !forwardedHost.includes("127.0.0.1") &&
-    !forwardedHost.includes("localhost")
-  ) {
-    safeOrigin = `${forwardedProto}://${forwardedHost}`;
+  try {
+    const allowedHost = new URL(defaultAppUrl).host;
+    const forwardedHost =
+      request.headers.get("x-forwarded-host") || request.headers.get("host");
+    const forwardedProto =
+      request.headers.get("x-forwarded-proto") === "http" ? "http" : "https";
+
+    if (forwardedHost && forwardedHost === allowedHost) {
+      safeOrigin = `${forwardedProto}://${forwardedHost}`;
+    } else if (
+      process.env.NODE_ENV !== "production" &&
+      (requestOrigin.startsWith("http://localhost:") ||
+        requestOrigin.startsWith("http://127.0.0.1:"))
+    ) {
+      safeOrigin = requestOrigin;
+    }
+  } catch {
+    safeOrigin = defaultAppUrl;
   }
 
   if (code) {
@@ -65,8 +74,11 @@ export async function GET(request: Request) {
       if (targetPath === "/admin/dashboard") {
         if (role === "admin") targetPath = "/admin/dashboard";
         else if (role === "manager") targetPath = "/manager/dashboard";
+        else if (role === "guest") targetPath = "/guest/dashboard";
         // Principle of least privilege: unknown/null role → employee (middleware handles re-routing)
         else targetPath = "/employee/dashboard";
+      } else if (role === "guest" && !targetPath.startsWith("/guest")) {
+        targetPath = "/guest/dashboard";
       }
 
       return NextResponse.redirect(`${safeOrigin}${targetPath}`);

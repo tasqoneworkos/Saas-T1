@@ -24,6 +24,28 @@ function sha256Hex(data: string): string {
   return crypto.createHash("sha256").update(data, "utf8").digest("hex");
 }
 
+function encodeS3ObjectKey(key: string): string {
+  return key
+    .split("/")
+    .map((segment) => encodeURIComponent(segment))
+    .join("/");
+}
+
+export function hasR2Credentials(): boolean {
+  const endpoint = process.env.CLOUDFLARE_R2_ENDPOINT || "";
+  const accessKeyId = process.env.CLOUDFLARE_R2_ACCESS_KEY_ID || "";
+  const secretAccessKey = process.env.CLOUDFLARE_R2_SECRET_ACCESS_KEY || "";
+  return (
+    Boolean(accessKeyId) &&
+    Boolean(secretAccessKey) &&
+    Boolean(endpoint) &&
+    !accessKeyId.includes("placeholder") &&
+    !accessKeyId.includes("dummy") &&
+    !endpoint.includes("your-account-id") &&
+    !endpoint.includes("dummy-account")
+  );
+}
+
 /**
  * Generates a presigned PUT URL for direct client-to-Cloudflare R2 uploads.
  */
@@ -70,7 +92,7 @@ export async function getR2PresignedPutUrl({
     "X-Amz-SignedHeaders": "host",
   });
 
-  const canonicalUri = `/${encodeURIComponent(key)}`;
+  const canonicalUri = `/${encodeS3ObjectKey(key)}`;
   const canonicalQueryString = queryParams.toString();
   const canonicalHeaders = `host:${host}\n`;
   const signedHeaders = "host";
@@ -152,7 +174,7 @@ export async function getR2PresignedGetUrl({
     "X-Amz-SignedHeaders": "host",
   });
 
-  const canonicalUri = `/${encodeURIComponent(key)}`;
+  const canonicalUri = `/${encodeS3ObjectKey(key)}`;
   const canonicalQueryString = queryParams.toString();
   const canonicalHeaders = `host:${host}\n`;
   const signedHeaders = "host";
@@ -207,7 +229,7 @@ export async function deleteR2Object({
 
   const credentialScope = `${dateStamp}/${region}/${service}/aws4_request`;
 
-  const canonicalUri = `/${encodeURIComponent(key)}`;
+  const canonicalUri = `/${encodeS3ObjectKey(key)}`;
   const canonicalQueryString = "";
   const payloadHash = "e3b0c44298fc1c149afbf4c8996fb92427ae41e4649b934ca495991b7852b855";
   const canonicalHeaders = `host:${host}\nx-amz-content-sha256:${payloadHash}\nx-amz-date:${dateIso}\n`;

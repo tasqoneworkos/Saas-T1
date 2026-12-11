@@ -75,6 +75,8 @@ export function PwaInstallPrompt() {
     };
   }, []);
 
+  const [showManualHint, setShowManualHint] = useState(false);
+
   const handleInstallClick = async () => {
     const promptEvent =
       deferredPrompt ||
@@ -82,20 +84,19 @@ export function PwaInstallPrompt() {
         ? (window as any).__tasq_pwa_prompt
         : null);
     if (promptEvent) {
-      await promptEvent.prompt();
-      const { outcome } = await promptEvent.userChoice;
-
-      if (outcome === "accepted") {
-        setIsInstalled(true);
+      try {
+        await promptEvent.prompt();
+        const { outcome } = await promptEvent.userChoice;
+        if (outcome === "accepted") {
+          setIsInstalled(true);
+        }
+      } catch {
+        // Ignore cancelled prompt
       }
       setIsVisible(false);
       setDeferredPrompt(null);
     } else {
-      // Direct instruction if browser already handles PWA through address bar or standalone
-      alert(
-        "To install TASQ-ONE:\n• On Chrome/Edge: Click the Install icon in the browser address bar\n• On iOS Safari: Tap Share -> 'Add to Home Screen'\n• On Android: Tap menu -> 'Install app'"
-      );
-      setIsVisible(false);
+      setShowManualHint(true);
     }
   };
 
@@ -116,7 +117,7 @@ export function PwaInstallPrompt() {
           alt="TASQ-ONE Logo"
           width={60}
           height={44}
-          style={{ width: "auto" }}
+          style={{ width: "auto", height: "auto" }}
           className="h-9 w-auto object-contain"
         />
       </div>
@@ -144,23 +145,39 @@ export function PwaInstallPrompt() {
           navigation.
         </p>
 
-        <div className="mt-3 flex items-center gap-2">
-          <button
-            type="button"
-            onClick={handleInstallClick}
-            className="flex min-h-[36px] items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-primary/25 transition hover:bg-primary-700"
-          >
-            <Download className="h-3.5 w-3.5" />
-            <span>Install App</span>
-          </button>
-          <button
-            type="button"
-            onClick={handleDismiss}
-            className="min-h-[36px] rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
-          >
-            Not now
-          </button>
-        </div>
+        {showManualHint ? (
+          <div className="mt-2 space-y-2 rounded-lg bg-slate-50 p-2.5 text-[11px] text-slate-600 dark:bg-slate-800/70 dark:text-slate-300">
+            <p className="font-semibold text-slate-800 dark:text-white">How to install:</p>
+            <p>• Chrome / Edge: Click Install icon in address bar</p>
+            <p>• iOS Safari: Share → &quot;Add to Home Screen&quot;</p>
+            <p>• Android: Browser menu → &quot;Install app&quot;</p>
+            <button
+              type="button"
+              onClick={handleDismiss}
+              className="mt-1 rounded-md bg-primary px-2.5 py-1 text-[11px] font-semibold text-white"
+            >
+              Got it
+            </button>
+          </div>
+        ) : (
+          <div className="mt-3 flex items-center gap-2">
+            <button
+              type="button"
+              onClick={handleInstallClick}
+              className="flex min-h-[36px] items-center gap-1.5 rounded-lg bg-primary px-3.5 py-1.5 text-xs font-semibold text-white shadow-sm shadow-primary/25 transition hover:bg-primary-700"
+            >
+              <Download className="h-3.5 w-3.5" />
+              <span>Install App</span>
+            </button>
+            <button
+              type="button"
+              onClick={handleDismiss}
+              className="min-h-[36px] rounded-lg px-2.5 py-1.5 text-xs font-medium text-slate-500 hover:text-slate-700 dark:hover:text-slate-300"
+            >
+              Not now
+            </button>
+          </div>
+        )}
       </div>
     </div>
   );

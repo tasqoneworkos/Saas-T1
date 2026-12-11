@@ -11,8 +11,7 @@ import {
 } from "@/components/navigation/DashboardSidebar";
 import { buildSidebarNavGroups } from "@/components/navigation/roleNavMapper";
 import { DashboardHeader } from "@/components/navigation/DashboardHeader";
-import { createClient } from "@/infrastructure/supabase/supabaseClient";
-import { logoutAction } from "@/app/(auth)/actions";
+import { performClientSignOut } from "@/lib/auth/clientSignOut";
 import { SessionGuard } from "@/components/auth/SessionGuard";
 
 export default function EmployeeLayout({
@@ -31,15 +30,7 @@ export default function EmployeeLayout({
     e.preventDefault();
     if (isLoggingOut) return;
     setIsLoggingOut(true);
-    try {
-      const supabase = createClient();
-      await supabase.auth.signOut().catch(() => {});
-      await logoutAction().catch(() => {});
-    } catch {
-      // Best-effort logout
-    } finally {
-      window.location.href = "/";
-    }
+    await performClientSignOut("/");
   };
 
   // Hydrate collapsed state from localStorage

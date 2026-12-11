@@ -66,37 +66,41 @@ export function EnterpriseSecurityWorkspace() {
 
   const loadAll = useCallback(async () => {
     setErrorMsg(null);
-    const pRes = await fetch("/api/v1/security/policies", { cache: "no-store" });
-    if (pRes.status === 403) {
-      const pj = await pRes.json().catch(() => ({}));
-      setFlagMsg(pj?.error || "Enterprise Security feature flag (enterprise_security) is disabled.");
-      return;
-    }
-    setFlagMsg(null);
-    if (pRes.ok) {
-      const pj = await pRes.json();
-      const d = pj.data;
-      setRequireMfa(Boolean(d.requireMfa));
-      setSessionTimeout(d.sessionTimeoutMinutes ?? 480);
-      setCidrsText((d.ipAllowlistCidrs ?? []).join(", "));
-      setRetentionDays(d.dataRetentionDays ?? 365);
-      setGuestMaxDays(d.guestMaxExpiryDays ?? 30);
-      setGoogleSso(Boolean(d.ssoConfig?.googleEnabled));
-      setMicrosoftSso(Boolean(d.ssoConfig?.microsoftEnabled));
-      setScimEnabled(Boolean(d.ssoConfig?.scimEnabled));
-    }
+    try {
+      const pRes = await fetch("/api/v1/security/policies", { cache: "no-store" });
+      if (pRes.status === 403) {
+        const pj = await pRes.json().catch(() => ({}));
+        setFlagMsg(pj?.error || "Enterprise Security feature flag (enterprise_security) is disabled.");
+        return;
+      }
+      setFlagMsg(null);
+      if (pRes.ok) {
+        const pj = await pRes.json();
+        const d = pj.data;
+        setRequireMfa(Boolean(d.requireMfa));
+        setSessionTimeout(d.sessionTimeoutMinutes ?? 480);
+        setCidrsText((d.ipAllowlistCidrs ?? []).join(", "));
+        setRetentionDays(d.dataRetentionDays ?? 365);
+        setGuestMaxDays(d.guestMaxExpiryDays ?? 30);
+        setGoogleSso(Boolean(d.ssoConfig?.googleEnabled));
+        setMicrosoftSso(Boolean(d.ssoConfig?.microsoftEnabled));
+        setScimEnabled(Boolean(d.ssoConfig?.scimEnabled));
+      }
 
-    const [rRes, mRes, sRes, aRes] = await Promise.all([
-      fetch("/api/v1/security/roles", { cache: "no-store" }),
-      fetch("/api/v1/security/mfa", { cache: "no-store" }),
-      fetch("/api/v1/security/sessions", { cache: "no-store" }),
-      fetch("/api/v1/security/audit?limit=50", { cache: "no-store" }),
-    ]);
+      const [rRes, mRes, sRes, aRes] = await Promise.all([
+        fetch("/api/v1/security/roles", { cache: "no-store" }),
+        fetch("/api/v1/security/mfa", { cache: "no-store" }),
+        fetch("/api/v1/security/sessions", { cache: "no-store" }),
+        fetch("/api/v1/security/audit?limit=50", { cache: "no-store" }),
+      ]);
 
-    if (rRes.ok) setRoles((await rRes.json()).data ?? []);
-    if (mRes.ok) setMfaEnabled(Boolean((await mRes.json()).data?.enabled));
-    if (sRes.ok) setSessions((await sRes.json()).data ?? []);
-    if (aRes.ok) setAuditRows((await aRes.json()).data?.rows ?? []);
+      if (rRes.ok) setRoles((await rRes.json()).data ?? []);
+      if (mRes.ok) setMfaEnabled(Boolean((await mRes.json()).data?.enabled));
+      if (sRes.ok) setSessions((await sRes.json()).data ?? []);
+      if (aRes.ok) setAuditRows((await aRes.json()).data?.rows ?? []);
+    } catch {
+      setErrorMsg("Network error loading Enterprise Security settings.");
+    }
   }, []);
 
   useEffect(() => {
@@ -111,28 +115,32 @@ export function EnterpriseSecurityWorkspace() {
       .split(",")
       .map((s) => s.trim())
       .filter(Boolean);
-    const res = await fetch("/api/v1/security/policies", {
-      method: "PUT",
-      headers: { "Content-Type": "application/json" },
-      body: JSON.stringify({
-        requireMfa,
-        sessionTimeoutMinutes: Number(sessionTimeout),
-        ipAllowlistCidrs: cidrs,
-        dataRetentionDays: Number(retentionDays),
-        guestMaxExpiryDays: Number(guestMaxDays),
-        ssoConfig: {
-          googleEnabled: googleSso,
-          microsoftEnabled: microsoftSso,
-          scimEnabled,
-        },
-      }),
-    });
-    const json = await res.json();
-    if (!res.ok) {
-      setErrorMsg(json?.error || "Failed to update security policy.");
-      return;
+    try {
+      const res = await fetch("/api/v1/security/policies", {
+        method: "PUT",
+        headers: { "Content-Type": "application/json" },
+        body: JSON.stringify({
+          requireMfa,
+          sessionTimeoutMinutes: Number(sessionTimeout),
+          ipAllowlistCidrs: cidrs,
+          dataRetentionDays: Number(retentionDays),
+          guestMaxExpiryDays: Number(guestMaxDays),
+          ssoConfig: {
+            googleEnabled: googleSso,
+            microsoftEnabled: microsoftSso,
+            scimEnabled,
+          },
+        }),
+      });
+      const json = await res.json();
+      if (!res.ok) {
+        setErrorMsg(json?.error || "Failed to update security policy.");
+        return;
+      }
+      setStatusMsg("Organization security policy saved.");
+    } catch {
+      setErrorMsg("Network error saving security policy.");
     }
-    setStatusMsg("Organization security policy saved.");
   };
 
   const handleCreateRole = async (e: React.FormEvent) => {

@@ -35,6 +35,8 @@ export function AiParityWorkspace({ role }: { role: "admin" | "manager" | "emplo
         return;
       }
       setResult(json.data);
+    } catch {
+      setErrorMsg("Network error processing AI request.");
     } finally {
       setLoading(false);
     }

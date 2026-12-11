@@ -12,10 +12,15 @@ export async function removeUserUseCase(
   targetUserId: string,
   repo: IUserRepository = userRepository
 ): Promise<{ success: boolean; message: string }> {
-  // 1. Employee cannot remove anyone
+  // 1. Only admin and manager can remove members
   if (context.role === "employee") {
     throw new ForbiddenError(
       "Employees are not authorized to remove team members."
+    );
+  }
+  if (context.role !== "admin" && context.role !== "manager") {
+    throw new ForbiddenError(
+      "Only admins and managers are authorized to remove team members."
     );
   }
 
