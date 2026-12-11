@@ -1480,6 +1480,8 @@ with check (
 );
 
 drop policy if exists "profiles_update_policy" on public.profiles;
+drop policy if exists "profiles_self_update_policy" on public.profiles;
+drop policy if exists "profiles_admin_update_policy" on public.profiles;
 drop policy if exists "Users can update own profile or admins can update org profiles" on public.profiles;
 create policy "profiles_update_policy"
 on public.profiles for update to authenticated
